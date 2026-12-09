@@ -1,0 +1,17 @@
+[package]
+name = "etabli-metier"
+description = "Le métier d'Aria Etabli : lire et inspecter un modèle GGUF. Sans Tauri ni Windows."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde = { version = "1.0.229", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "1"
+
+[lints]
+workspace = true

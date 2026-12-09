@@ -7,8 +7,17 @@
   import { Fenetre, type Famille, type MotifFond } from 'aria-interface';
   import logo from './logo.svg';
   import Accueil from './pages/Accueil.svelte';
+  import Inspecter from './pages/Inspecter.svelte';
 
-  const familles: Famille[] = [{ titre: 'Travail', pages: [{ id: 'accueil', titre: 'Accueil' }] }];
+  const familles: Famille[] = [
+    {
+      titre: 'Travail',
+      pages: [
+        { id: 'accueil', titre: 'Accueil' },
+        { id: 'inspecter', titre: 'Inspecter' },
+      ],
+    },
+  ];
 
   // Le fond animé de la fiche : des « cases-experts », comme le routeur d'un mélange d'experts. Chaque case traverse
   // la zone en s'allumant et en s'éteignant, avec un rythme et un départ tirés au hasard à chaque passage.
@@ -32,6 +41,8 @@
   {#snippet contenu(page, outils)}
     {#if page === 'accueil'}
       <Accueil identite={outils.identite} />
+    {:else if page === 'inspecter'}
+      <Inspecter />
     {/if}
   {/snippet}
 </Fenetre>

@@ -1,9 +1,11 @@
 //! Aria Etabli : l'exe Windows. Le socle (crate aria-coeur, fonction `fenetre`) prépare le dossier de données,
-//! propose l'installation, ouvre la fenêtre Tauri et tient tout le contrat ; l'appli lui donne son identité. Elle n'a
-//! pas encore de commande à elle : l'inspection d'un modèle arrive au jalon M2.
+//! propose l'installation, ouvre la fenêtre Tauri et tient tout le contrat ; l'appli lui donne son identité et ses
+//! propres commandes, listées dans build.rs. Le métier, sans fenêtre, est dans la crate etabli-metier.
 
 // Pas de console derrière la fenêtre, sauf en débogage.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod commandes;
 
 use aria_coeur::fenetre::icone::EntreeMenu;
 use aria_coeur::fenetre::{self, Appli};
@@ -36,6 +38,10 @@ const MENU_ICONE: &[EntreeMenu] = &[EntreeMenu::aller_a("accueil", "Accueil")];
 fn main() {
     fenetre::lancer(
         IDENTITE,
-        Appli::new(tauri::generate_context!(), tauri::generate_handler![]).menu_icone(MENU_ICONE),
+        Appli::new(
+            tauri::generate_context!(),
+            tauri::generate_handler![commandes::inspecter],
+        )
+        .menu_icone(MENU_ICONE),
     );
 }

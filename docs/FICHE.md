@@ -11,7 +11,7 @@ jour quand l'appli change.
 | Fond animé | des « cases-experts » : de petits carrés qui s'allument et s'éteignent en traversant la fenêtre ; rythme et départ tirés au hasard ; nombre par défaut du socle (2 à 5) |
 | Stack | Rust, Tauri 2, Svelte 5 (TypeScript) |
 | Socle | la version épinglée dans `appli/Cargo.toml` et `interface/package.json` |
-| Modules en option | aucun pour l'instant (fonction `fenetre` seule). Prévus : `fichiers` pour désigner un modèle, `moteur` et `carte-graphique` pour la vitesse, `telechargement` pour le jeu de test |
+| Modules en option | `fichiers`, pour désigner un modèle (aucune association de type de fichier). Prévus : `moteur` et `carte-graphique` pour la vitesse, `telechargement` pour le jeu de test |
 | Moteurs et modèles | aucun pour l'instant. Prévus : `llama-server` et `llama-bench` de `%USERPROFILE%\.Aria\moteurs` ; fichiers GGUF désignés par l'utilisateur, jamais réécrits |
 | Droits administrateur | non |
 | Démarrage automatique | non |
@@ -23,7 +23,7 @@ jour quand l'appli change.
 | Connexions sortantes | `api.github.com` pour chercher une nouvelle version (case des Paramètres), puis `github.com` et son hôte de téléchargement pour le zip, sur ton clic. Aucune autre pour l'instant |
 | Composants tiers embarqués | polices Space Grotesk et IBM Plex Mono, bibliothèque standard de Rust, crates (dont Tauri), paquets npm (`@tauri-apps/api`, Svelte) : détail dans `LICENCES-TIERS.txt` |
 | Réussite de la v0.1 | Qwen3.6-35B-A3B s'ouvre et montre architecture, experts et template ; la vitesse est mesurée pour au moins 5 nombres d'experts actifs ; la courbe qualité contre vitesse se rejoue avec sa configuration complète |
-| Prochaine version : objectif | inspecter un modèle GGUF depuis la fenêtre, avec les mêmes résultats que l'inspecteur en Python |
+| Prochaine version : objectif | mesurer la vitesse d'un modèle depuis la fenêtre, selon le nombre d'experts actifs |
 | Non-objectifs | pas de réentraînement, de quantification, de conversion ni de modification des poids ; jamais d'écriture dans un modèle d'origine ; aucune télémétrie |
 | Plateformes | Windows 11 et Windows 10 22H2, 64 bits |
 | Budget | exe : 10 Mo au plus ; mémoire au repos, WebView2 compris : 200 Mo au plus ; ouverture : 3 s au plus. Relevés au socle seul (décembre 2026, un PC, un lancement) : 5,5 Mo, 93 Mo, 0,6 s |
