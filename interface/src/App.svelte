@@ -8,6 +8,7 @@
   import logo from './logo.svg';
   import Accueil from './pages/Accueil.svelte';
   import Inspecter from './pages/Inspecter.svelte';
+  import Mesurer from './pages/Mesurer.svelte';
 
   const familles: Famille[] = [
     {
@@ -15,6 +16,7 @@
       pages: [
         { id: 'accueil', titre: 'Accueil' },
         { id: 'inspecter', titre: 'Inspecter' },
+        { id: 'mesurer', titre: 'Mesurer' },
       ],
     },
   ];
@@ -43,6 +45,8 @@
       <Accueil identite={outils.identite} />
     {:else if page === 'inspecter'}
       <Inspecter />
+    {:else if page === 'mesurer'}
+      <Mesurer signaler={outils.signaler} />
     {/if}
   {/snippet}
 </Fenetre>

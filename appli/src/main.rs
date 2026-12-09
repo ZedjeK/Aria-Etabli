@@ -5,7 +5,10 @@
 // Pas de console derrière la fenêtre, sauf en débogage.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod carte;
 mod commandes;
+mod mesurer;
+mod processus;
 
 use aria_coeur::fenetre::icone::EntreeMenu;
 use aria_coeur::fenetre::{self, Appli};
@@ -40,8 +43,14 @@ fn main() {
         IDENTITE,
         Appli::new(
             tauri::generate_context!(),
-            tauri::generate_handler![commandes::inspecter],
+            tauri::generate_handler![
+                commandes::inspecter,
+                mesurer::moteurs_installes,
+                mesurer::mesurer_vitesse
+            ],
         )
-        .menu_icone(MENU_ICONE),
+        .menu_icone(MENU_ICONE)
+        // Pas de mise à jour au milieu d'une mesure.
+        .empecher_mise_a_jour(mesurer::occupee),
     );
 }

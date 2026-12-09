@@ -5,7 +5,7 @@
 // ne liste que les siennes.
 
 /// Les commandes de l'appli (main.rs, `generate_handler!`).
-const COMMANDES_APPLI: &[&str] = &["inspecter"];
+const COMMANDES_APPLI: &[&str] = &["inspecter", "moteurs_installes", "mesurer_vitesse"];
 
 fn main() {
     let socle = std::env::var("DEP_ARIA_COEUR_COMMANDES").unwrap_or_default();
