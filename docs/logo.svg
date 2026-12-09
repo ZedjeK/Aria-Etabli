@@ -1,6 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
-<!-- Logo d'Aria Etabli : le A glitché néon de la famille Aria, avec une loupe orange.
-     À rendre avec un navigateur (Chromium) : tous les convertisseurs ne gèrent pas le filtre de halo. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160" role="img" aria-label="Le A néon de la famille Aria">
+<!-- Le logo de base de la famille Aria, le même dans toutes les applis (décision 0016) : plaque à coins coupés et lignes
+     de balayage, A néon glitché (jambe gauche cyan, jambe droite bleu roi, sommet blanc décalé). Il ne se modifie
+     pas : ce qui distingue une appli est son symbole (docs/symbole.svg), au pied de sa cartouche.
+     .	ools\icone.ps1 assemble la cartouche, la mini-cartouche et l'aperçu GitHub, et en tire l'icône Windows.
+     À rendre avec un navigateur (Edge, Chromium) : tous les convertisseurs ne gèrent pas le filtre de halo. -->
 <defs><pattern id="S" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="1.5" fill="#7DF9FF" opacity="0.07"/></pattern>
 <polygon id="A" points="30,130 70,30 90,30 130,130 110,130 80,54 50,130"/>
 <clipPath id="BL"><rect x="0" y="72" width="80" height="90"/></clipPath>
@@ -14,9 +17,4 @@
 <g clip-path="url(#BL)" fill="none" stroke="#7DF9FF" stroke-width="5"><use href="#A"/></g>
 <g clip-path="url(#BR)" fill="none" stroke="#5C8BFF" stroke-width="5"><use href="#A"/></g>
 <g transform="translate(7,0)"><g clip-path="url(#T)" fill="none" stroke="#FFFFFF" stroke-width="5"><use href="#A"/></g></g>
-<g>
-<line x1="86.5" y1="110.5" x2="102" y2="125" stroke="#FF8A1F" stroke-width="6" stroke-linecap="round"/>
-<circle cx="75" cy="99" r="14" fill="#030812" fill-opacity="0.85" stroke="#FF8A1F" stroke-width="5"/>
-<g fill="#FF8A1F" opacity="0.9"><rect x="67" y="93" width="16" height="2.4" rx="1.2"/><rect x="67" y="99" width="11" height="2.4" rx="1.2"/><rect x="67" y="105" width="14" height="2.4" rx="1.2"/></g>
-</g>
 </g></svg>
