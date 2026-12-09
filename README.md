@@ -14,8 +14,12 @@ Aria Etabli sera un établi pour les modèles de langage au format GGUF : lire c
 réglage sans toucher à ses poids (par exemple le nombre d'experts actifs), puis mesurer la vitesse et la qualité avant
 et après.
 
-⚠️ **Rien de cela n'est encore dans l'appli.** La version actuelle pose les bases : la fenêtre, l'installation, les
-mises à jour, le journal et les paramètres. Elle n'ouvre aucun modèle.
+Aujourd'hui, l'appli sait **inspecter** un modèle : tu choisis un fichier GGUF (ou tu le déposes sur la fenêtre) et la
+page « Inspecter » montre son architecture, ses blocs, ses experts (au total et actifs), son contexte, son tokenizer,
+son template de chat, sa quantification et ses tenseurs. Chaque valeur d'architecture est donnée avec la clé du fichier
+d'où elle vient. Le fichier n'est ouvert qu'en lecture.
+
+⚠️ **La mesure de vitesse et de qualité n'est pas encore là.**
 
 ## Avant de commencer
 
@@ -76,7 +80,11 @@ elle-même.
 ## Premiers pas
 
 Au premier lancement après l'installation, un assistant présente l'appli et règle l'essentiel ; il se rouvre depuis les
-Paramètres. La page « Accueil » rappelle ce que fait cette version et où sont tes données.
+Paramètres.
+
+1. Ouvre la page « Inspecter ».
+2. Clique sur « Ouvrir un modèle » et choisis un fichier `.gguf`, ou dépose-le sur la fenêtre.
+3. Lis la fiche du modèle ; les onglets donnent les tenseurs, les métadonnées et le template de chat.
 
 ## Où sont tes données
 
@@ -136,7 +144,9 @@ Pour signaler une faille : voir [SECURITY.md](SECURITY.md).
 
 ## Limites à connaître
 
-- L'appli n'ouvre pas encore de modèle : ni inspection, ni mesure.
+- L'appli ne mesure encore ni la vitesse ni la qualité d'un modèle, et ne change aucun réglage.
+- Format GGUF (versions 2 et 3) seulement ; les fichiers gros-boutistes (« big-endian ») ne sont pas lus.
+- Un type de quantification inconnu de l'appli s'affiche « inconnu(N) » ; sa taille est alors déduite, pas calculée.
 - Aucune version publiée : rien à télécharger pour l'instant.
 - L'exe n'est pas signé : Windows (SmartScreen) peut avertir au premier lancement.
 - Windows sur ARM : par émulation, sans garantie.
@@ -178,8 +188,9 @@ Sans lui, `tester.ps1` saute ce contrôle et le dit.
 ## Structure
 
 ```text
-appli/        l'exe Tauri : identité de l'appli, posée sur le socle partagé
+appli/        l'exe Tauri : identité de l'appli et sa commande, posées sur le socle partagé
   capabilities/   ce que la fenêtre principale a le droit d'appeler, en plus de ce que le socle autorise
+metier/       le métier sans fenêtre : lecteur et inspecteur GGUF, avec leurs tests
 interface/    l'interface en Svelte et TypeScript (pages, dialogues, composants)
 tools/        contrôles, version, zip de release
 docs/         logo, fiche du projet, contrat, notes de version

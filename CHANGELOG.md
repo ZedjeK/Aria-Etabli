@@ -9,8 +9,9 @@ sont dans `docs/releases/`.
 
 - Aria Etabli repart sur le socle commun des applis Aria (Rust, Tauri, Svelte) : une fenêtre, l'installation dans ton
   profil, les mises à jour proposées, le journal, les paramètres et un fond animé de « cases-experts ».
-
+- Page « Inspecter » : désigner un fichier GGUF (« Ouvrir » ou glisser-déposer) et voir son architecture, ses blocs,
+  ses experts, son contexte, son tokenizer, son template de chat, sa quantification et ses tenseurs. Lecture seule.
 ### Retiré
 
 - La première ébauche en Python (inspecteur GGUF, mesure de vitesse, jeu de test GSM8K), jamais publiée. Ses fonctions
-  reviennent une à une sur le nouveau socle ; le code reste dans l'historique, au commit `d29ce83`.
+  reviennent une à une sur le nouveau socle (l'inspecteur est déjà là) ; le code reste dans l'historique, au commit `d29ce83`.
