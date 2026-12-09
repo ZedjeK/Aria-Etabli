@@ -8,6 +8,7 @@
     "allow-mesurer-vitesse",
     "allow-etat-jeu",
     "allow-telecharger-jeu",
-    "allow-mesurer-qualite"
+    "allow-mesurer-qualite",
+    "allow-lister-courbes"
   ]
 }

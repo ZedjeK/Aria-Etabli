@@ -12,6 +12,7 @@ const COMMANDES_APPLI: &[&str] = &[
     "etat_jeu",
     "telecharger_jeu",
     "mesurer_qualite",
+    "lister_courbes",
 ];
 
 fn main() {

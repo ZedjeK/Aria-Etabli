@@ -16,7 +16,8 @@ sont dans `docs/releases/`.
 - Page « Qualité » : la part de réponses justes sur GSM8K selon le nombre d'experts, avec son intervalle à 95 %, en
   conversation (gabarit de chat du modèle) ou en complétion brute. Le jeu se télécharge sur demande, vérifié par
   empreinte.
-
+- Page « Courbe » : qualité contre vitesse selon le nombre d'experts, tracée en un geste et rejouable avec la même
+  recette.
 ### Retiré
 
 - La première ébauche en Python (inspecteur GGUF, mesure de vitesse, jeu de test GSM8K), jamais publiée. L'inspecteur,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DESSIN, courbe, lireValeurs, pasRond, valeursProposees } from './courbe';
+import { DESSIN, courbe, lireValeurs, nuage, pasRond, valeursProposees } from './courbe';
 
 describe('la courbe', () => {
   const trois = courbe([
@@ -58,5 +58,39 @@ describe('les valeurs d’experts', () => {
     expect(valeursProposees(8, 128)).toEqual([2, 4, 8, 12, 16]);
     expect(valeursProposees(8, 10)).toEqual([2, 4, 8]);
     expect(valeursProposees(null, 128)).toEqual([]);
+  });
+});
+
+describe('le nuage qualité contre vitesse', () => {
+  const couple = (experts: number, x: number, y: number) => ({
+    experts,
+    x,
+    xBas: x - 1,
+    xHaut: x + 1,
+    y,
+    yBas: y - 10,
+    yHaut: Math.min(100, y + 10),
+  });
+
+  it('place plus vite à droite et plus juste en haut, reliés par nombre d’experts', () => {
+    const n = nuage([couple(8, 119, 90), couple(4, 127, 85)]);
+    const [quatre, huit] = n.points;
+    if (!quatre || !huit) throw new Error('deux points attendus');
+    expect(quatre.experts).toBe(4);
+    expect(quatre.px).toBeGreaterThan(huit.px);
+    expect(huit.py).toBeLessThan(quatre.py);
+    expect(n.ligne.startsWith('M')).toBe(true);
+  });
+
+  it('encadre les vitesses sans partir de zéro', () => {
+    const n = nuage([couple(4, 127, 85), couple(8, 119, 90)]);
+    expect(n.graduationsX[0]?.valeur).toBeGreaterThan(0);
+    expect(n.graduationsX.at(-1)?.valeur).toBeGreaterThanOrEqual(128);
+    expect(n.graduationsY.map((g) => g.valeur)).toEqual([0, 25, 50, 75, 100]);
+  });
+
+  it('supporte un seul point ou aucun', () => {
+    expect(nuage([couple(8, 100, 50)]).points[0]?.px).toBeGreaterThan(DESSIN.gauche);
+    expect(nuage([]).points).toHaveLength(0);
   });
 });

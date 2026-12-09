@@ -265,8 +265,10 @@ impl Preparation {
         let nom = chemin
             .file_name()
             .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+        // "genre" nomme aussi le fichier, sans accent ; le journal, lui, s'écrit en français.
+        let libelle = if genre == "qualite" { "qualité" } else { genre };
         let bilan = format!(
-            "{genre} : {nom} avec {} {} : {} valeur(s){}",
+            "{libelle} : {nom} avec {} {} : {} valeur(s){}",
             moteur.nom,
             moteur.version,
             serie.resultats.len(),
