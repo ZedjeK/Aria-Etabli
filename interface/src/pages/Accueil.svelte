@@ -15,7 +15,7 @@
 <h1>Accueil</h1>
 {#if identite}<p class="sous-titre">{identite.promesse}</p>{/if}
 
-<ASavoir>« Inspecter » lit un modèle GGUF sans le modifier ; « Mesurer » donne sa vitesse selon le nombre d'experts actifs.</ASavoir>
+<ASavoir>« Inspecter » lit un modèle GGUF sans le modifier ; « Mesurer » donne sa vitesse et « Qualité » la justesse de ses réponses, selon le nombre d'experts actifs.</ASavoir>
 
 <Panneau titre="Dossier de données">
   <p>Réglages, journal, sauvegardes et cache de l'interface : tout ce qu'Etabli garde est ici.</p>

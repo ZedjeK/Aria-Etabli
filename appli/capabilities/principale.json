@@ -5,6 +5,9 @@
   "permissions": [
     "allow-inspecter",
     "allow-moteurs-installes",
-    "allow-mesurer-vitesse"
+    "allow-mesurer-vitesse",
+    "allow-etat-jeu",
+    "allow-telecharger-jeu",
+    "allow-mesurer-qualite"
   ]
 }

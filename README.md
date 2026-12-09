@@ -23,8 +23,8 @@ Elle sait aussi **mesurer la vitesse** du modèle ouvert selon le nombre d'exper
 `llama-server` par valeur, sans écrire le modèle, puis montre la lecture du prompt et la génération en jetons par
 seconde, en tableau et en courbes.
 
-⚠️ **La qualité des réponses n'est pas encore mesurée** : une vitesse plus haute avec moins d'experts ne dit rien de ce
-que vaut le modèle ainsi réglé.
+La page « Qualité » dit ce que vaut le modèle ainsi réglé : il répond aux mêmes problèmes de calcul (jeu GSM8K) pour
+chaque nombre d'experts, et la part de réponses justes s'affiche avec son intervalle à 95 %.
 
 ## Avant de commencer
 
@@ -94,6 +94,8 @@ Paramètres.
 3. Lis la fiche du modèle ; les onglets donnent les tenseurs, les métadonnées et le template de chat.
 4. Ouvre « Mesurer », choisis le moteur et les nombres d'experts, puis « Mesurer ». Compte quelques minutes ;
    « Annuler » arrête la série.
+5. Ouvre « Qualité ». La première fois, télécharge le jeu (deux fichiers, environ 5 Mo). Choisis les nombres d'experts
+   et le nombre de questions, puis « Évaluer ».
 
 ## Où sont tes données
 
@@ -101,7 +103,8 @@ Tout est dans `%USERPROFILE%\.Aria-Etabli` :
 
 - `reglages.json` : tes réglages ;
 - `journal.json` : les 500 dernières opérations ;
-- `mesures\` : chaque série de mesures, avec sa configuration complète ;
+- `mesures\` : chaque série de mesures et d'évaluations, avec sa configuration complète (et les réponses du modèle) ;
+- `jeux\` : le jeu de test, si tu l'as téléchargé ;
 - `sauvegardes\` : une copie datée avant chaque modification, et la version précédente de l'appli ; une copie
   se restaure depuis la page « Journal », après une copie de l'état actuel ;
 - `cache\` : données de l'interface et fichiers de travail, recréés au besoin ;
@@ -147,8 +150,8 @@ de `sauvegardes\versions\<version>\` à la place de ceux de l'appli.
 
 - **Droits** : l'appli se lance sans droits administrateur.
 - **Connexions sortantes** : `api.github.com` pour chercher une mise à jour (si la case est cochée), puis `github.com`
-  et son serveur de fichiers pour la télécharger, sur ton clic. Aucune autre, et aucune télémétrie.
-- **Pendant une mesure** : le `llama-server` n'écoute que sur ta machine (`127.0.0.1`), exige une clé tirée au hasard
+  et son serveur de fichiers pour la télécharger, sur ton clic ; `raw.githubusercontent.com` pour le jeu de test, sur ton
+  clic, à une version figée et vérifiée par empreinte SHA-256. Aucune autre, et aucune télémétrie.- **Pendant une mesure** : le `llama-server` n'écoute que sur ta machine (`127.0.0.1`), exige une clé tirée au hasard
   pour ce seul lancement, et s'arrête avec l'appli, même fermée brutalement.- **Secrets** : Etabli n'en garde aucun.
 
 Signature du code (code signing policy) : voir
@@ -158,8 +161,10 @@ Pour signaler une faille : voir [SECURITY.md](SECURITY.md).
 
 ## Limites à connaître
 
-- La qualité des réponses n'est pas mesurée ; un réglage n'est pas enregistré, il ne vaut que le temps de la mesure.
-- Une vitesse dépend de ce qui occupe la carte à cet instant : compare des séries faites dans les mêmes conditions.
+- La qualité se mesure sur des problèmes de calcul seulement, en complétion brute (sans gabarit de chat) : un modèle
+  conçu pour la conversation y réussit moins bien que dans une discussion. Sers-t'en pour comparer des réglages entre
+  eux, pas pour juger le modèle ; ces scores ne se comparent pas aux scores publiés.
+- Un réglage n'est pas enregistré : il ne vaut que le temps de la mesure.- Une vitesse dépend de ce qui occupe la carte à cet instant : compare des séries faites dans les mêmes conditions.
 - La mesure lance l'exécutable du dossier commun, que tout programme de ton compte peut modifier ; et un fichier de
   modèle piégé pourrait viser une faille de llama.cpp. N'ouvre que des modèles dont tu connais l'origine.- Format GGUF (versions 2 et 3) seulement ; les fichiers gros-boutistes (« big-endian ») ne sont pas lus.
 - Un type de quantification inconnu de l'appli s'affiche « inconnu(N) » ; sa taille est alors déduite, pas calculée.
@@ -206,7 +211,7 @@ Sans lui, `tester.ps1` saute ce contrôle et le dit.
 ```text
 appli/        l'exe Tauri : identité de l'appli et ses commandes, posées sur le socle partagé
   capabilities/   ce que la fenêtre principale a le droit d'appeler, en plus de ce que le socle autorise
-metier/       le métier sans fenêtre : lecteur GGUF, inspecteur et mesure de vitesse, avec leurs tests
+metier/       le métier sans fenêtre : lecteur GGUF, inspecteur, vitesse et qualité, avec leurs tests
 interface/    l'interface en Svelte et TypeScript (pages, dialogues, composants)
 tools/        contrôles, version, zip de release
 docs/         logo, fiche du projet, contrat, notes de version

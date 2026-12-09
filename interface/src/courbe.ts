@@ -1,21 +1,22 @@
-// La géométrie des courbes de vitesse et la lecture des valeurs saisies : des fonctions pures, testées sans fenêtre.
+// La géométrie des courbes par nombre d'experts et la lecture des valeurs saisies : des fonctions pures, testées sans fenêtre.
 
 /** Taille du dessin, en unités du `viewBox`, et ses marges (place des graduations). */
 export const DESSIN = { largeur: 420, hauteur: 230, gauche: 46, droite: 16, haut: 14, bas: 34 } as const;
 
-/** Un point à tracer : un nombre d'experts, une vitesse et son écart-type. */
+/** Un point à tracer : un nombre d'experts, la valeur mesurée et les bornes de son incertitude. */
 export interface Mesuree {
   experts: number;
-  vitesse: number;
-  ecart: number;
+  valeur: number;
+  bas: number;
+  haut: number;
 }
 
-/** Un point placé dans le dessin, avec sa barre d'écart-type. */
+/** Un point placé dans le dessin, avec les extrémités de sa barre d'incertitude. */
 export interface Place extends Mesuree {
   x: number;
   y: number;
-  haut: number;
-  bas: number;
+  yHaut: number;
+  yBas: number;
   /** Sa valeur s'écrit à côté du point : le premier, le dernier et le repère, pour ne rien chevaucher. */
   etiquette: boolean;
 }
@@ -24,7 +25,7 @@ export interface Courbe {
   points: Place[];
   /** Le tracé de la ligne. */
   ligne: string;
-  /** Graduations de l'axe des vitesses, de zéro au-dessus du maximum. */
+  /** Graduations de l'axe des valeurs, de zéro au-dessus du maximum. */
   graduations: { valeur: number; y: number }[];
 }
 
@@ -37,11 +38,11 @@ export function pasRond(etendue: number, nombre = 4): number {
   return facteur * puissance;
 }
 
-/** Place les points : experts en abscisse (à leur valeur), vitesse en ordonnée depuis zéro. */
+/** Place les points : experts en abscisse (à leur valeur), la mesure en ordonnée depuis zéro. */
 export function courbe(mesurees: readonly Mesuree[], repere: number | null = null): Courbe {
   const { largeur, hauteur, gauche, droite, haut, bas } = DESSIN;
   const triees = [...mesurees].sort((a, b) => a.experts - b.experts);
-  const maximum = Math.max(0, ...triees.map((m) => m.vitesse + m.ecart));
+  const maximum = Math.max(0, ...triees.map((m) => m.haut));
   const pas = pasRond(maximum);
   const sommet = Math.max(pas, Math.ceil(maximum / pas) * pas);
   const premier = triees[0]?.experts ?? 0;
@@ -49,14 +50,14 @@ export function courbe(mesurees: readonly Mesuree[], repere: number | null = nul
   const utile = largeur - gauche - droite - 24;
   const x = (experts: number): number =>
     dernier === premier ? gauche + 12 + utile / 2 : gauche + 12 + (utile * (experts - premier)) / (dernier - premier);
-  const y = (vitesse: number): number => hauteur - bas - ((hauteur - bas - haut) * vitesse) / sommet;
+  const y = (valeur: number): number => hauteur - bas - ((hauteur - bas - haut) * valeur) / sommet;
   const points = triees.map((m, i) => ({
     ...m,
     etiquette: i === 0 || i === triees.length - 1 || m.experts === repere,
     x: x(m.experts),
-    y: y(m.vitesse),
-    haut: y(m.vitesse + m.ecart),
-    bas: y(Math.max(0, m.vitesse - m.ecart)),
+    y: y(m.valeur),
+    yHaut: y(m.haut),
+    yBas: y(Math.max(0, m.bas)),
   }));
   const graduations = Array.from({ length: Math.round(sommet / pas) + 1 }, (_, i) => ({
     valeur: i * pas,

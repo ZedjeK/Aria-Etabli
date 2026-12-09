@@ -3,9 +3,9 @@ import { DESSIN, courbe, lireValeurs, pasRond, valeursProposees } from './courbe
 
 describe('la courbe', () => {
   const trois = courbe([
-    { experts: 8, vitesse: 100, ecart: 2 },
-    { experts: 2, vitesse: 130, ecart: 0 },
-    { experts: 16, vitesse: 80, ecart: 4 },
+    { experts: 8, valeur: 100, bas: 98, haut: 102 },
+    { experts: 2, valeur: 130, bas: 130, haut: 130 },
+    { experts: 16, valeur: 80, bas: 76, haut: 84 },
   ]);
 
   it('range les points par nombre d’experts, à leur vraie distance', () => {
@@ -14,7 +14,7 @@ describe('la courbe', () => {
     if (!a || !b || !c) throw new Error('trois points attendus');
     expect((b.x - a.x) / (c.x - a.x)).toBeCloseTo(6 / 14);
     expect(a.y).toBeLessThan(c.y);
-    expect(b.haut).toBeLessThan(b.bas);
+    expect(b.yHaut).toBeLessThan(b.yBas);
   });
 
   it('part de zéro et dépasse le maximum', () => {
@@ -24,13 +24,13 @@ describe('la courbe', () => {
   });
 
   it('n’étiquette que les extrémités et le nombre du fichier', () => {
-    const mesurees = [2, 4, 8, 12, 16].map((experts) => ({ experts, vitesse: 10, ecart: 0 }));
+    const mesurees = [2, 4, 8, 12, 16].map((experts) => ({ experts, valeur: 10, bas: 10, haut: 10 }));
     const etiquetes = courbe(mesurees, 8).points.filter((p) => p.etiquette);
     expect(etiquetes.map((p) => p.experts)).toEqual([2, 8, 16]);
   });
 
   it('supporte un seul point ou aucun', () => {
-    expect(courbe([{ experts: 8, vitesse: 10, ecart: 0 }]).points).toHaveLength(1);
+    expect(courbe([{ experts: 8, valeur: 10, bas: 10, haut: 10 }]).points).toHaveLength(1);
     expect(courbe([]).points).toHaveLength(0);
   });
 

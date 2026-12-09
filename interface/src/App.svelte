@@ -9,6 +9,7 @@
   import Accueil from './pages/Accueil.svelte';
   import Inspecter from './pages/Inspecter.svelte';
   import Mesurer from './pages/Mesurer.svelte';
+  import Qualite from './pages/Qualite.svelte';
 
   const familles: Famille[] = [
     {
@@ -17,6 +18,7 @@
         { id: 'accueil', titre: 'Accueil' },
         { id: 'inspecter', titre: 'Inspecter' },
         { id: 'mesurer', titre: 'Mesurer' },
+        { id: 'qualite', titre: 'Qualité' },
       ],
     },
   ];
@@ -47,6 +49,8 @@
       <Inspecter />
     {:else if page === 'mesurer'}
       <Mesurer signaler={outils.signaler} />
+    {:else if page === 'qualite'}
+      <Qualite signaler={outils.signaler} />
     {/if}
   {/snippet}
 </Fenetre>

@@ -12,7 +12,12 @@ sont dans `docs/releases/`.
 - Page « Inspecter » : désigner un fichier GGUF (« Ouvrir » ou glisser-déposer) et voir son architecture, ses blocs,
   ses experts, son contexte, son tokenizer, son template de chat, sa quantification et ses tenseurs. Lecture seule.
 - Page « Mesurer » : la vitesse du modèle selon le nombre d'experts actifs, un `llama-server` par valeur sur la boucle
-  locale, sans écrire le modèle ; tableau, courbes, et séries gardées avec leur configuration complète.### Retiré
+  locale, sans écrire le modèle ; tableau, courbes, et séries gardées avec leur configuration complète.
+- Page « Qualité » : la part de réponses justes sur GSM8K selon le nombre d'experts, avec son intervalle à 95 %. Le jeu
+  se télécharge sur demande, vérifié par empreinte.
 
-- La première ébauche en Python (inspecteur GGUF, mesure de vitesse, jeu de test GSM8K), jamais publiée. Ses fonctions
-  reviennent une à une sur le nouveau socle (l'inspecteur et la mesure de vitesse sont là) ; le code reste dans l'historique, au commit `d29ce83`.
+### Retiré
+
+- La première ébauche en Python (inspecteur GGUF, mesure de vitesse, jeu de test GSM8K), jamais publiée. L'inspecteur,
+  la mesure de vitesse et celle de qualité sont réécrits sur le nouveau socle ; l'ancien code reste dans l'historique,
+  au commit `d29ce83`.
