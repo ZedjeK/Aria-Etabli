@@ -5,7 +5,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { ASavoir, Bouton, Panneau, TacheEnCours, octetsLisibles, taches } from 'aria-interface';
-  import type { MoteurInstalle } from '../api';
+  import type { Mode, MoteurInstalle } from '../api';
   import Courbe from '../Courbe.svelte';
   import type { Mesuree } from '../courbe';
   import { evaluation } from '../evaluation.svelte';
@@ -30,6 +30,10 @@
   let moteur = $state<MoteurInstalle | undefined>(undefined);
   let valeurs = $state.raw<number[] | null>(null);
   let questions = $state(50);
+  /** Choisie par l'utilisateur ; sinon, la conversation quand le modèle a un gabarit. */
+  let choisie = $state<Mode | null>(null);
+  const gabarit = $derived(resume?.tokenizer.template_de_chat.present ?? false);
+  const mode = $derived<Mode>(gabarit ? (choisie ?? 'chat') : 'brut');
 
   onMount(() => {
     void vitesses.chercherMoteurs();
@@ -59,7 +63,7 @@
       signaler("Les nombres d'experts sont des entiers séparés par des virgules.", true);
       return;
     }
-    await evaluation.evaluer(resume.fichier.chemin, moteur, valeurs, questions);
+    await evaluation.evaluer(resume.fichier.chemin, moteur, valeurs, questions, mode);
   }
 </script>
 
@@ -98,10 +102,19 @@
     {:else}
       <p class="code coupe">{resume.fichier.chemin}</p>
       <MoteurEtExperts moteurs={vitesses.moteurs} {experts} bind:moteur bind:valeurs />
-      <label>
-        Questions (1 à 1319)
-        <input type="number" min="1" max="1319" bind:value={questions} />
-      </label>
+      <div class="champs">
+        <label>
+          Questions (1 à 1319)
+          <input type="number" min="1" max="1319" bind:value={questions} />
+        </label>
+        <label>
+          Façon de questionner
+          <select value={mode} onchange={(e) => (choisie = e.currentTarget.value === 'brut' ? 'brut' : 'chat')}>
+            {#if gabarit}<option value="chat">Conversation, avec le gabarit du modèle</option>{/if}
+            <option value="brut">Complétion brute, comme lm-evaluation-harness</option>
+          </select>
+        </label>
+      </div>
       <p class="discret">
         Les mêmes questions pour chaque valeur. Compte une à quelques secondes par question et par valeur ; plus il y en
         a, plus l'intervalle se resserre.
@@ -156,7 +169,8 @@
     </table>
     <p class="discret">
       « Réponses justes » lit le nombre après « #### » (filtre strict-match) ; « Dernier nombre juste » prend le dernier
-      nombre écrit (flexible-extract).
+      nombre écrit (flexible-extract). Questions posées
+      {resultats[0]?.configuration.protocole.mode === 'brut' ? 'en complétion brute' : 'en conversation'}.
     </p>
     {#if serie.fichier}<p class="discret coupe">Réponses gardées : <span class="code">{serie.fichier}</span></p>{/if}
   </Panneau>
@@ -178,14 +192,16 @@
     gap: 4px;
     color: var(--texte-2);
   }
-  input {
+  input,
+  select {
     background: var(--fond);
     border: 1px solid var(--ligne);
     color: var(--texte);
     font: 14px var(--police);
     padding: 7px 9px;
   }
-  input:focus-visible {
+  input:focus-visible,
+  select:focus-visible {
     outline: 2px solid var(--cyan);
   }
   .coupe {
@@ -196,6 +212,11 @@
   }
   .courbe {
     max-width: 460px;
+  }
+  .champs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
   }
   table {
     width: 100%;

@@ -16,7 +16,7 @@ use crate::mesure::{
     Configuration, GRAINE, ModeleDecrit, MoteurDecrit, Options, ReglagesEmployes, Resultat, Vitesse,
     valeurs_valides,
 };
-use crate::qualite::{self, ConfigurationQualite, Question, ReglagesQualite, Reponse, ResultatQualite};
+use crate::qualite::{self, ConfigurationQualite, Mode, Question, ReglagesQualite, Reponse, ResultatQualite};
 use crate::serveur::{self, Client, Serveur};
 
 const TEXTE_BASE: &str = "Le chat dort sur le canapé pendant que la pluie tombe doucement sur la ville. ";
@@ -70,6 +70,8 @@ struct Modele {
     decrit: ModeleDecrit,
     experts: Option<(String, Option<i64>, i64)>,
     types_inconnus: bool,
+    /// Le fichier porte un gabarit de chat.
+    gabarit: bool,
 }
 
 fn decrire(resume: Resume, fichier: String) -> Modele {
@@ -83,6 +85,7 @@ fn decrire(resume: Resume, fichier: String) -> Modele {
     };
     Modele {
         types_inconnus: !resume.tenseurs.octets_exacts,
+        gabarit: resume.tokenizer.template_de_chat.present,
         experts,
         decrit: ModeleDecrit {
             fichier,
@@ -225,8 +228,7 @@ fn avertissements(
             ));
         } else if demandes < natif {
             liste.push(format!(
-                "Moins d'experts actifs que les {natif} du fichier : la qualité baisse probablement, elle n'est pas \
-                 mesurée ici."
+                "Moins d'experts actifs que les {natif} du fichier : la qualité peut baisser, vérifie-la dans la page « Qualité »."
             ));
         }
     }
@@ -364,19 +366,67 @@ fn mesurer_une(
     }))
 }
 
+/// La réponse du modèle à une question, et s'il a réfléchi malgré la consigne.
+fn poser(
+    client: &Client,
+    mode: Mode,
+    exemples: &[Question],
+    question: &str,
+) -> Result<(String, bool), String> {
+    let protocole = qualite::protocole(mode);
+    let (chemin, corps) = match mode {
+        Mode::Chat => (
+            "/v1/chat/completions",
+            json!({
+                "messages": qualite::messages(exemples, question), "max_tokens": protocole.jetons_max,
+                "temperature": 0, "seed": protocole.graine, "cache_prompt": false, "stream": false,
+                "chat_template_kwargs": { "enable_thinking": false },
+            }),
+        ),
+        Mode::Brut => (
+            "/completion",
+            json!({
+                "prompt": qualite::construire_prompt(exemples, question), "n_predict": protocole.jetons_max,
+                "temperature": 0, "seed": protocole.graine, "stop": protocole.arrets,
+                "cache_prompt": false, "stream": false,
+            }),
+        ),
+    };
+    let rendu = client.appeler(chemin, Some(&corps), DELAI_REQUETE)?;
+    let (texte, reflexion) = match mode {
+        Mode::Chat => (
+            rendu.pointer("/choices/0/message/content"),
+            rendu
+                .pointer("/choices/0/message/reasoning_content")
+                .and_then(Value::as_str)
+                .is_some_and(|r| !r.trim().is_empty()),
+        ),
+        Mode::Brut => (rendu.get("content"), false),
+    };
+    // Un modèle qui a tout dépensé à réfléchir peut ne rien répondre : c'est une réponse fausse, pas une panne.
+    let texte = match texte {
+        Some(Value::String(t)) => t.clone(),
+        Some(Value::Null) => String::new(),
+        _ => return Err("llama-server n'a pas rendu de texte : version du moteur non gérée ?".to_owned()),
+    };
+    Ok((texte, reflexion))
+}
+
 /// Pose les questions à un serveur prêt. `None` si l'annulation arrive entre deux questions : une valeur incomplète ne
 /// se compare pas aux autres.
 fn interroger(
     client: &Client,
+    mode: Mode,
     exemples: &[Question],
     questions: &[Question],
     experts: Option<u32>,
     suivi: &mut dyn Suivi,
     part: (f64, f64),
-) -> Result<Option<Vec<Reponse>>, String> {
+) -> Result<Option<(Vec<Reponse>, bool)>, String> {
     let nom = experts.map_or_else(String::new, |n| format!("{n} experts actifs, "));
     let total = questions.len();
     let mut reponses: Vec<Reponse> = Vec::with_capacity(total);
+    let mut reflexion = false;
     for (rang, question) in questions.iter().enumerate() {
         if suivi.annulee() {
             return Ok(None);
@@ -387,23 +437,15 @@ fn interroger(
             part.0 + part.1 * fait,
             &format!("{nom}question {} sur {total}, {justes} juste(s)", rang + 1),
         );
-        let corps = json!({
-            "prompt": qualite::construire_prompt(exemples, &question.question),
-            "n_predict": qualite::MAX_JETONS, "temperature": 0, "seed": qualite::GRAINE,
-            "stop": qualite::ARRETS, "cache_prompt": false, "stream": false,
-        });
-        let rendu = client.appeler("/completion", Some(&corps), DELAI_REQUETE)?;
-        let texte = rendu
-            .get("content")
-            .and_then(Value::as_str)
-            .ok_or("llama-server n'a pas rendu de texte : version du moteur non gérée ?")?;
+        let (texte, a_reflechi) = poser(client, mode, exemples, &question.question)?;
+        reflexion |= a_reflechi;
         reponses.push(Reponse {
             numero: rang as u32 + 1,
-            note: qualite::noter(texte, &question.answer),
-            texte: texte.to_owned(),
+            note: qualite::noter(&texte, &question.answer),
+            texte,
         });
     }
-    Ok(Some(reponses))
+    Ok(Some((reponses, reflexion)))
 }
 
 /// Évalue la qualité pour un nombre d'experts. `None` si l'utilisateur annule.
@@ -411,6 +453,7 @@ fn evaluer_une(
     demande: &Demande<'_>,
     modele: &Modele,
     jeu: (&[Question], &[Question]),
+    mode: Mode,
     experts: Option<u32>,
     suivi: &mut dyn Suivi,
     part: (f64, f64),
@@ -418,7 +461,8 @@ fn evaluer_une(
     let Some(pret) = lancer(demande, modele, experts, suivi, part.0)? else {
         return Ok(None);
     };
-    let Some(reponses) = interroger(&pret.client, jeu.0, jeu.1, experts, suivi, part)? else {
+    let Some((reponses, reflexion)) = interroger(&pret.client, mode, jeu.0, jeu.1, experts, suivi, part)?
+    else {
         return Ok(None);
     };
     let total = reponses.len() as u32;
@@ -449,12 +493,13 @@ fn evaluer_une(
                 cache_prompt: false,
                 emplacements: 1,
             },
-            protocole: qualite::PROTOCOLE,
+            protocole: qualite::protocole(mode),
             questions: total,
         },
         strict,
         flexible,
         reponses,
+        reflexion,
     }))
 }
 
@@ -542,12 +587,31 @@ pub fn evaluer(
     demande: &Demande<'_>,
     exemples: &[Question],
     questions: &[Question],
+    mode: Mode,
     suivi: &mut dyn Suivi,
 ) -> Result<Serie<ResultatQualite>, String> {
     let (modele, valeurs) = preparer(demande)?;
-    Ok(en_serie(valeurs, suivi, |experts, suivi, part| {
-        evaluer_une(demande, &modele, (exemples, questions), experts, suivi, part)
-    }))
+    if mode == Mode::Chat && !modele.gabarit {
+        return Err("Ce modèle n'a pas de gabarit de chat : évalue-le en complétion brute.".to_owned());
+    }
+    let mut serie = en_serie(valeurs, suivi, |experts, suivi, part| {
+        evaluer_une(
+            demande,
+            &modele,
+            (exemples, questions),
+            mode,
+            experts,
+            suivi,
+            part,
+        )
+    });
+    if serie.resultats.iter().any(|r| r.reflexion) {
+        serie.avertissements.push(
+            "Le modèle a réfléchi malgré la consigne : des réponses ont pu être coupées avant la fin."
+                .to_owned(),
+        );
+    }
+    Ok(serie)
 }
 #[cfg(test)]
 #[allow(clippy::indexing_slicing)]
@@ -592,6 +656,8 @@ mod tests {
                         match chemin {
                             "/health" => json!({ "status": "ok" }),
                             "/tokenize" => json!({ "tokens": [1, 2, 3] }),
+                            "/v1/chat/completions" => json!({ "choices": [{ "message": {
+                                "content": "#### 42", "reasoning_content": "" } }] }),
                             "/completion" => json!({ "content": " 6 x 7 = 42. #### 42", "timings": {
                                 "prompt_n": 512, "prompt_per_second": 900.0,
                                 "predicted_n": generation, "predicted_per_second": 100.0 } }),
@@ -693,14 +759,18 @@ mod tests {
         };
         let questions = [question("#### 42"), question("#### 43")];
         let mut s = suivi();
-        let reponses = interroger(&client, &[], &questions, Some(8), &mut s, (0.0, 1.0))
-            .unwrap()
-            .unwrap();
+        let (reponses, reflexion) =
+            interroger(&client, Mode::Brut, &[], &questions, Some(8), &mut s, (0.0, 1.0))
+                .unwrap()
+                .unwrap();
+        assert!(!reflexion);
+        let en_chat = poser(&client, Mode::Chat, &[], "6 x 7 ?").unwrap();
+        assert_eq!(en_chat, ("#### 42".to_owned(), false));
         assert_eq!(reponses.len(), 2);
         assert!(reponses[0].note.strict && !reponses[1].note.strict);
         assert_eq!((reponses[1].numero, s.parts.len()), (2, 2));
         s.annulee = true;
-        let rendu = interroger(&client, &[], &questions, None, &mut s, (0.0, 1.0)).unwrap();
+        let rendu = interroger(&client, Mode::Chat, &[], &questions, None, &mut s, (0.0, 1.0)).unwrap();
         assert!(rendu.is_none());
     }
 

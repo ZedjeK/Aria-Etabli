@@ -13,8 +13,9 @@ sont dans `docs/releases/`.
   ses experts, son contexte, son tokenizer, son template de chat, sa quantification et ses tenseurs. Lecture seule.
 - Page « Mesurer » : la vitesse du modèle selon le nombre d'experts actifs, un `llama-server` par valeur sur la boucle
   locale, sans écrire le modèle ; tableau, courbes, et séries gardées avec leur configuration complète.
-- Page « Qualité » : la part de réponses justes sur GSM8K selon le nombre d'experts, avec son intervalle à 95 %. Le jeu
-  se télécharge sur demande, vérifié par empreinte.
+- Page « Qualité » : la part de réponses justes sur GSM8K selon le nombre d'experts, avec son intervalle à 95 %, en
+  conversation (gabarit de chat du modèle) ou en complétion brute. Le jeu se télécharge sur demande, vérifié par
+  empreinte.
 
 ### Retiré
 

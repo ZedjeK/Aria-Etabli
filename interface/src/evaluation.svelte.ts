@@ -5,6 +5,7 @@ import {
   mesurerQualite,
   telechargerJeu,
   type EtatJeu,
+  type Mode,
   type MoteurInstalle,
   type ResultatQualite,
   type Serie,
@@ -47,14 +48,20 @@ class Evaluation {
   }
 
   /** Lance une série ; sans effet si une autre tourne déjà. */
-  async evaluer(chemin: string, moteur: MoteurInstalle, valeurs: number[], questions: number): Promise<void> {
+  async evaluer(
+    chemin: string,
+    moteur: MoteurInstalle,
+    valeurs: number[],
+    questions: number,
+    mode: Mode,
+  ): Promise<void> {
     if (this.enCours) return;
     this.enCours = true;
     this.erreur = null;
     this.serie = null;
     this.modele = chemin;
     try {
-      this.serie = await mesurerQualite(chemin, moteur, valeurs, questions);
+      this.serie = await mesurerQualite(chemin, moteur, valeurs, questions, mode);
       this.erreur = this.serie.erreur;
     } catch (e: unknown) {
       this.erreur = messageErreur(e);

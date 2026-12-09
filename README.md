@@ -24,7 +24,8 @@ Elle sait aussi **mesurer la vitesse** du modèle ouvert selon le nombre d'exper
 seconde, en tableau et en courbes.
 
 La page « Qualité » dit ce que vaut le modèle ainsi réglé : il répond aux mêmes problèmes de calcul (jeu GSM8K) pour
-chaque nombre d'experts, et la part de réponses justes s'affiche avec son intervalle à 95 %.
+chaque nombre d'experts, en conversation (avec son gabarit de chat) ou en complétion brute, et la part de réponses justes
+s'affiche avec son intervalle à 95 %.
 
 ## Avant de commencer
 
@@ -161,10 +162,11 @@ Pour signaler une faille : voir [SECURITY.md](SECURITY.md).
 
 ## Limites à connaître
 
-- La qualité se mesure sur des problèmes de calcul seulement, en complétion brute (sans gabarit de chat) : un modèle
-  conçu pour la conversation y réussit moins bien que dans une discussion. Sers-t'en pour comparer des réglages entre
-  eux, pas pour juger le modèle ; ces scores ne se comparent pas aux scores publiés.
-- Un réglage n'est pas enregistré : il ne vaut que le temps de la mesure.- Une vitesse dépend de ce qui occupe la carte à cet instant : compare des séries faites dans les mêmes conditions.
+- La qualité se mesure sur des problèmes de calcul seulement ; elle ne dit rien du reste (écriture, code, langues).
+  Ces scores ne se comparent pas aux scores publiés.
+- La façon de questionner change beaucoup le résultat : un modèle conçu pour la conversation réussit nettement moins
+  bien en « complétion brute ». Compare des réglages entre eux avec la même façon, et garde « Conversation » pour savoir
+  ce que le modèle vaut à l'usage.- Un réglage n'est pas enregistré : il ne vaut que le temps de la mesure.- Une vitesse dépend de ce qui occupe la carte à cet instant : compare des séries faites dans les mêmes conditions.
 - La mesure lance l'exécutable du dossier commun, que tout programme de ton compte peut modifier ; et un fichier de
   modèle piégé pourrait viser une faille de llama.cpp. N'ouvre que des modèles dont tu connais l'origine.- Format GGUF (versions 2 et 3) seulement ; les fichiers gros-boutistes (« big-endian ») ne sont pas lus.
 - Un type de quantification inconnu de l'appli s'affiche « inconnu(N) » ; sa taille est alors déduite, pas calculée.

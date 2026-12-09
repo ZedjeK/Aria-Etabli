@@ -172,12 +172,16 @@ export interface Score {
   wilson_haut: number;
 }
 
+/** La façon de questionner : avec le gabarit de chat du modèle, ou en complétion brute. */
+export type Mode = 'chat' | 'brut';
+
 /** La qualité mesurée pour un nombre d'experts actifs ; les réponses sont dans le fichier gardé. */
 export interface ResultatQualite {
   date: string;
   configuration: {
     moteur: { nom: string; version: string; carte_graphique: string | null };
     reglages: { experts_actifs: number | null };
+    protocole: { mode: Mode };
     questions: number;
   };
   strict: Score;
@@ -196,11 +200,11 @@ export const mesurerQualite = (
   moteur: MoteurInstalle,
   valeurs: number[],
   questions: number,
+  mode: Mode,
 ): Promise<Serie<ResultatQualite>> =>
   invoke<Serie<ResultatQualite>>('mesurer_qualite', {
     chemin,
     moteur: moteur.nom,
     version: moteur.version,
-    valeurs,
-    questions,
+    epreuve: { valeurs, questions, mode },
   });

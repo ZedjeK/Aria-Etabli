@@ -7,8 +7,8 @@ use aria_coeur::journal;
 use aria_coeur::telechargement::{self, Attendu};
 use etabli_metier::banc;
 use etabli_metier::mesure::Options;
-use etabli_metier::qualite::{self, FICHIERS, FichierJeu, ResultatQualite};
-use serde::Serialize;
+use etabli_metier::qualite::{self, FICHIERS, FichierJeu, Mode, ResultatQualite};
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State};
 
 use crate::mesurer::{SerieRendue, preparer};
@@ -102,6 +102,15 @@ pub fn telecharger_jeu(app: AppHandle, etat: State<'_, Etat>) -> Result<EtatJeu,
     Ok(etat_du_jeu(racine))
 }
 
+/// Ce que la page demande d'évaluer.
+#[derive(Deserialize)]
+pub struct Epreuve {
+    /// Les nombres d'experts actifs ; vide pour un modèle dense.
+    valeurs: Vec<u32>,
+    questions: u32,
+    mode: Mode,
+}
+
 /// Évalue la qualité d'un modèle désigné, sur les mêmes questions pour chaque nombre d'experts actifs.
 ///
 /// # Errors
@@ -114,9 +123,13 @@ pub fn mesurer_qualite(
     chemin: PathBuf,
     moteur: String,
     version: String,
-    valeurs: Vec<u32>,
-    questions: u32,
+    epreuve: Epreuve,
 ) -> Result<SerieRendue<ResultatQualite>, String> {
+    let Epreuve {
+        valeurs,
+        questions,
+        mode,
+    } = epreuve;
     let dossier = dossier_du_jeu(etat.dossier.racine());
     // Un fichier modifié depuis le téléchargement fausserait les scores sans rien dire.
     if etat_du_jeu(etat.dossier.racine())
@@ -138,6 +151,6 @@ pub fn mesurer_qualite(
         "Évaluation de la qualité",
     )?
     .mener(&etat, &chemin, "qualite", options, valeurs, |demande, suivi| {
-        banc::evaluer(demande, &exemples, &posees, suivi)
+        banc::evaluer(demande, &exemples, &posees, mode, suivi)
     })
 }

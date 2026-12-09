@@ -1,6 +1,8 @@
-//! La qualité des réponses : le jeu GSM8K et le protocole de la tâche `gsm8k` de lm-evaluation-harness (5 exemples en
-//! préfixe, complétion brute, filtres `strict-match` et `flexible-extract`, intervalle de Wilson à 95 %), reproduits
-//! sans ses dépendances.
+//! La qualité des réponses : le jeu GSM8K et le protocole de la tâche `gsm8k` de lm-evaluation-harness (5 exemples,
+//! filtres `strict-match` et `flexible-extract`, intervalle de Wilson à 95 %), reproduits sans ses dépendances.
+//!
+//! Deux façons de poser les questions : en conversation, avec le gabarit de chat du modèle (les exemples en tours
+//! précédents, comme `--apply_chat_template --fewshot_as_multiturn` de lm-eval), ou en complétion brute.
 //!
 //! Une différence assumée : lm-eval tire ses 5 exemples au hasard, Etabli prend les 5 premiers pour que la mesure se
 //! rejoue à l'identique. Les scores d'Etabli ne se comparent donc pas aux scores publiés.
@@ -23,6 +25,8 @@ pub const QUESTIONS_MAX: u32 = 1319;
 pub const ARRETS: [&str; 3] = ["Question:", "</s>", "<|im_end|>"];
 /// Défaut de lm-eval pour une génération.
 pub const MAX_JETONS: u32 = 256;
+/// En conversation, un modèle d'instruction développe davantage : coupé à 256, il perdrait sa réponse finale.
+pub const MAX_JETONS_CHAT: u32 = 512;
 /// Graine envoyée à chaque question.
 pub const GRAINE: u32 = 1234;
 const INVALIDE: &str = "[invalid]";
@@ -59,35 +63,65 @@ pub const FICHIERS: [FichierJeu; 2] = [
     },
 ];
 
+/// La façon de poser les questions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Mode {
+    /// Avec le gabarit de chat du modèle, réflexion coupée.
+    Chat,
+    /// Le texte tel quel, sans gabarit, comme lm-evaluation-harness par défaut.
+    Brut,
+}
+
 /// Le protocole, gardé avec chaque mesure.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Protocole {
     pub jeu: &'static str,
     pub commit: &'static str,
     pub empreintes: [&'static str; 2],
-    pub mode: &'static str,
+    pub mode: Mode,
     pub exemples: &'static str,
     pub format: &'static str,
-    pub arrets: [&'static str; 3],
+    pub arrets: &'static [&'static str],
     pub jetons_max: u32,
     pub temperature: u32,
     pub graine: u32,
 }
 
-/// Le seul protocole d'Etabli.
-pub const PROTOCOLE: Protocole = Protocole {
-    jeu: "gsm8k",
-    commit: COMMIT,
-    empreintes: [FICHIERS[0].sha256, FICHIERS[1].sha256],
-    mode: "complétion brute, sans gabarit de chat",
-    exemples: "les 5 premiers de train.jsonl",
-    format: "Question: {question}\nAnswer:",
-    arrets: ARRETS,
-    jetons_max: MAX_JETONS,
-    temperature: 0,
-    graine: GRAINE,
-};
+/// Le protocole d'Etabli pour cette façon de questionner.
+#[must_use]
+pub fn protocole(mode: Mode) -> Protocole {
+    let (arrets, jetons_max): (&'static [&'static str], u32) = match mode {
+        Mode::Chat => (&[], MAX_JETONS_CHAT),
+        Mode::Brut => (&ARRETS, MAX_JETONS),
+    };
+    Protocole {
+        jeu: "gsm8k",
+        commit: COMMIT,
+        empreintes: [FICHIERS[0].sha256, FICHIERS[1].sha256],
+        mode,
+        exemples: "les 5 premiers de train.jsonl",
+        format: "Question: {question}\nAnswer:",
+        arrets,
+        jetons_max,
+        temperature: 0,
+        graine: GRAINE,
+    }
+}
 
+/// Les messages d'une question en conversation : chaque exemple est un tour déjà joué, puis vient la question.
+#[must_use]
+pub fn messages(exemples: &[Question], question: &str) -> serde_json::Value {
+    let demande =
+        |q: &str| serde_json::json!({ "role": "user", "content": format!("Question: {q}\nAnswer:") });
+    let mut tours = Vec::new();
+    for e in exemples {
+        tours.push(demande(&e.question));
+        tours.push(serde_json::json!({ "role": "assistant", "content": e.answer }));
+    }
+    tours.push(demande(question));
+    serde_json::Value::Array(tours)
+}
 /// Une question du jeu.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct Question {
@@ -303,6 +337,8 @@ pub struct ResultatQualite {
     pub strict: Score,
     pub flexible: Score,
     pub reponses: Vec<Reponse>,
+    /// Le modèle a produit une réflexion alors qu'elle était coupée.
+    pub reflexion: bool,
 }
 
 #[cfg(test)]
@@ -361,6 +397,21 @@ mod tests {
             construire_prompt(&[exemple], "Et 3 et 3 ?"),
             "Question: Combien font 1 et 1 ?\nAnswer: 1 + 1 = 2. #### 2\n\nQuestion: Et 3 et 3 ?\nAnswer:"
         );
+    }
+
+    #[test]
+    fn en_conversation_les_exemples_sont_des_tours_deja_joues() {
+        let exemple = Question {
+            question: "1 et 1 ?".to_owned(),
+            answer: "2. #### 2".to_owned(),
+        };
+        let m = messages(&[exemple], "3 et 3 ?");
+        assert_eq!(m.as_array().map(Vec::len), Some(3));
+        assert_eq!(m[1]["role"], "assistant");
+        assert_eq!(m[1]["content"], "2. #### 2");
+        assert_eq!(m[2]["content"], "Question: 3 et 3 ?\nAnswer:");
+        assert_ne!(protocole(Mode::Chat), protocole(Mode::Brut));
+        assert!(protocole(Mode::Chat).arrets.is_empty());
     }
 
     #[test]
