@@ -15,19 +15,19 @@
 ## Installation
 
 1. Télécharge `Aria-Etabli-{VERSION}.zip` ci-dessous.
-2. Décompresse d'abord le zip en entier (clic droit, « Extraire tout »).
-   Choisis un dossier stable (pas Téléchargements).
-   Lancé depuis l'aperçu du zip dans l'Explorateur, l'exe démarre sans les fichiers livrés à côté de lui.
-3. Lance `Aria-Etabli.exe`.
-4. L'exe n'est pas signé : si Windows affiche « Windows a protégé votre ordinateur », clique sur « Informations
+2. Décompresse d'abord le zip en entier (clic droit, « Extraire tout ») : lancé depuis l'aperçu du zip dans
+   l'Explorateur, l'exe ne s'installe pas et te demande de décompresser d'abord.
+3. Lance `Aria-Etabli.exe` depuis le dossier obtenu, et choisis « Installer » : l'appli se range dans
+   `%USERPROFILE%\.Aria-Etabli\programme` et se relance de là. « Annuler » la ferme sans rien installer.
+4. Si Windows affiche « Windows a protégé votre ordinateur » (exe pas encore signé), clique sur « Informations
    complémentaires », puis sur « Exécuter quand même ».
 
 ## Mise à jour depuis une version précédente
 
-L'appli te propose elle-même la nouvelle version : elle remplace l'exe là où il est et garde la précédente.
+L'appli te propose elle-même la nouvelle version : elle remplace l'exe installé et garde la précédente.
 
-Pour le faire à la main : ferme l'appli, décompresse le nouveau zip en entier, puis
-lance son exe depuis un dossier à côté de l'ancienne version, que tu peux garder le temps de vérifier.
+Pour le faire à la main : ferme l'appli, décompresse le nouveau zip en entier, puis lance son exe et choisis
+« Installer » : la version installée est remplacée, la précédente est gardée.
 
 Tes réglages sont dans `%USERPROFILE%\.Aria-Etabli` et sont repris tels quels.
 

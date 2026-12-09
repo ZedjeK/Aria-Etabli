@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/logo.png" width="160" alt="Logo d'Aria Etabli : un A néon glitché avec une loupe, posée entre les jambages du A orange">
+  <img src="docs/logo.png" width="160" alt="Logo d'Aria Etabli : le A néon de la famille Aria dans sa cartouche, avec une loupe orange">
 </p>
 
 <h1 align="center">Aria Etabli</h1>
@@ -10,101 +10,73 @@
 
 ## Ce qu'il fait
 
-Ce que l'appli permet, en clair, sans jargon.
+Aria Etabli sera un établi pour les modèles de langage au format GGUF : lire ce qu'un modèle contient, changer un
+réglage sans toucher à ses poids (par exemple le nombre d'experts actifs), puis mesurer la vitesse et la qualité avant
+et après.
+
+⚠️ **Rien de cela n'est encore dans l'appli.** La version actuelle pose les bases : la fenêtre, l'installation, les
+mises à jour, le journal et les paramètres. Elle n'ouvre aucun modèle.
 
 ## Avant de commencer
 
-Windows 10 ou 11, 64 bits. Droits, ports et matériel nécessaires.
+Windows 11, ou Windows 10 22H2, en 64 bits. L'appli ne demande rien d'autre à installer : WebView2, le moteur
+d'affichage de Windows, y est déjà présent (s'il manque, voir « Si ça ne marche pas »). Pas de droits administrateur,
+aucun port ouvert.
 
 ## Installation
 
+⚠️ Aucune version n'est publiée pour l'instant : pour essayer l'appli, voir « Compiler soi-même ». Les étapes
+ci-dessous vaudront à partir de la première version.
+
 1. Télécharge `Aria-Etabli-<version>.zip` depuis la page des versions.
 2. Décompresse d'abord le zip en entier : clic droit, « Extraire tout ».
-   Choisis un dossier stable (pas Téléchargements).
-   Ne lance pas l'exe depuis l'aperçu du zip dans l'Explorateur : Windows n'en
-   extrait que l'exe, sans les fichiers livrés à côté de lui.
-3. Lance `Aria-Etabli.exe`.
+   Lancé depuis l'aperçu du zip dans l'Explorateur, l'exe ne s'installe pas : il
+   te demande de décompresser d'abord.
+3. Lance `Aria-Etabli.exe` depuis le dossier obtenu. L'appli s'installe avant
+   de s'ouvrir :
+   - **Installer** range l'exe et ses fichiers dans
+     `%USERPROFILE%\.Aria-Etabli\programme`, garde la version précédente, puis
+     relance l'appli depuis là. La case « Créer un raccourci sur le Bureau »,
+     décochée d'office, ajoute un raccourci sur ton Bureau seulement ; un
+     raccourci du même nom qui pointe vers un autre programme reste tel quel.
+   - **Annuler** ferme l'appli sans rien installer.
 
-L'exe n'est pas signé : Windows peut afficher « Windows a protégé votre
-ordinateur ». Clique sur « Informations complémentaires », puis sur « Exécuter
-quand même ».
+   Le dossier décompressé ne sert plus ensuite : tu peux le supprimer.
+
+Si Windows ou ton antivirus bloque l'exe, voir « Si ça ne marche pas ».
+
+## Si ça ne marche pas
+
+- **« WebView2 n'est pas installé »** : WebView2 est le moteur d'affichage de
+  Windows qui dessine la fenêtre de l'appli. Il ne manque que rarement, sur
+  certains Windows 10. L'appli propose d'ouvrir la page de Microsoft : installe
+  « Microsoft Edge WebView2 Runtime », puis relance l'appli. La page :
+  https://developer.microsoft.com/microsoft-edge/webview2/consumer/
+- **« Windows a protégé votre ordinateur »** (SmartScreen) : l'exe n'est pas
+  signé, et Windows se méfie d'un exe qu'il voit peu. Clique sur « Informations
+  complémentaires », puis sur « Exécuter quand même ».
+- **L'antivirus met l'exe en quarantaine** : un exe récent et non signé est
+  parfois pris pour suspect. Vérifie d'abord qu'il vient de la page des versions
+  de ce dépôt : l'empreinte du zip (`Get-FileHash`) doit être celle du fichier
+  `.sha256` publié avec la version, et `gh attestation verify` confirme sa
+  provenance (voir les notes de version). Restaure-le ensuite depuis la
+  quarantaine, et signale le faux positif à l'éditeur de ton antivirus.
+- **« Aria Etabli doit d'abord être décompressé »** : l'exe a été lancé depuis
+  l'aperçu du zip, et l'Explorateur n'en a extrait que l'exe, sans les fichiers
+  livrés à côté de lui. Ferme le message, décompresse le zip en entier (clic
+  droit, « Extraire tout »), puis lance l'exe du dossier obtenu.
+
+Pour signaler un problème : dans l'appli, page « Journal », bouton « Exporter le
+diagnostic ». Le texte copié (version, Windows, réglages, dernières lignes du
+journal) ne contient aucun secret, et le chemin de ton profil Windows y devient
+`%USERPROFILE%`. Relis-le avant de le coller dans le formulaire de bug du dépôt :
+des noms de fichiers que tu as choisis peuvent y figurer. L'appli n'envoie rien
+elle-même.
 
 ## Premiers pas
 
-Le premier lancement, étape par étape.
-
-## Au quotidien
-
-### Inspecter un fichier GGUF
-
-Depuis le dossier du dépôt, avec les dépendances de `requirements.txt` installées :
-
-```powershell
-python -m appli inspecter C:\modeles\mon-modele.gguf
-python -m appli inspecter C:\modeles\mon-modele.gguf --tenseurs --json
-```
-
-La commande montre l'architecture, le nombre de blocs, les experts (totaux, actifs, partagés), le contexte, le tokenizer,
-le template de chat, la quantification, les tenseurs par type et les blocs regroupés par ensemble de tenseurs. Chaque
-valeur est donnée avec le nom complet de la clé d'où elle vient : le préfixe d'une architecture est lu dans le fichier,
-jamais deviné. `--tenseurs` ajoute la liste de tous les tenseurs, `--json` change la sortie en JSON.
-
-Le fichier n'est ouvert qu'en lecture et la commande n'écrit rien. Lancée depuis l'exe, elle laisse seulement celui-ci
-créer son dossier d'extraction `cache\` dans ton dossier de données, comme à chaque lancement.
-
-### Télécharger un jeu de test
-
-Les mesures de qualité ont besoin d'un jeu de questions. Le seul connu pour l'instant est GSM8K (problèmes de
-mathématiques de primaire, 1 319 questions de test), du dépôt `openai/grade-school-math` (MIT, © 2021 OpenAI).
-
-```powershell
-python -m appli jeux                              # ce qui est connu et ce qui est déjà là, sans connexion
-python -m appli jeux telecharger gsm8k            # montre ce qui serait téléchargé, sans rien faire
-python -m appli jeux telecharger gsm8k --accord   # le télécharge, une seule fois (environ 4,7 Mio)
-```
-
-Rien ne se télécharge sans `--accord`. Le téléchargement n'utilise que `api.github.com`, en HTTPS, et ne suit aucune
-redirection vers un autre hôte. Les fichiers viennent d'un commit précis du dépôt d'origine et sont vérifiés par leur
-taille et leur SHA-256 avant d'être rangés dans `%USERPROFILE%\.Aria-Etabli\jeux\gsm8k` : un fichier qui ne correspond
-pas n'est jamais gardé, et un fichier déjà là qui a changé est signalé comme corrompu.
-
-### Mesurer la vitesse d'un modèle
-
-Il faut un moteur llama.cpp : le dossier qui contient `llama-bench` (Etabli n'en embarque pas encore).
-
-```powershell
-python -m appli mesurer bench C:\modeles\mon-modele.gguf --moteur C:\llama.cpp
-python -m appli mesurer bench C:\modeles\mon-modele.gguf --moteur C:\llama.cpp --ngl 20 --profondeur 4096 --json
-```
-
-`llama-bench` mesure la lecture du prompt (`pp`) et la génération (`tg`) en jetons par seconde, avec l'écart-type et tous
-les échantillons. La commande y ajoute la **configuration complète** : le modèle (architecture, quantification, types de
-tenseurs), le moteur (build, commit, backends), le matériel et tous les réglages que le moteur déclare. Deux mesures ne
-se comparent que si cette configuration est la même, à la variable qu'on fait varier près : la fonction
-`verifier_comparables` de `appli/mesures.py` fait cette vérification. `mesurer experts` l'applique avant d'afficher son
-tableau ; `mesurer bench` ne mesure qu'un modèle et ne compare rien. `python -m appli mesurer --aide` donne toutes les
-options.
-
-Rien n'est enregistré par la commande : elle affiche son résultat, et `--sortie fichier.json` l'écrit aussi dans un
-fichier, sans jamais écraser un fichier existant.
-
-### Mesurer la vitesse selon le nombre d'experts actifs
-
-Pour un modèle MoE, `llama-bench` ne sait pas régler le nombre d'experts actifs. La sous-commande `experts` passe par
-`llama-server` : elle lance un serveur par valeur, avec `--override-kv <architecture>.expert_used_count=int:N` (la clé est
-lue dans le fichier, le modèle n'est jamais écrit), mesure, puis l'arrête.
-
-```powershell
-python -m appli mesurer experts C:\modeles\mon-modele-moe.gguf --moteur C:\llama.cpp --experts 4,6,8,12,16
-```
-
-Le résultat est un tableau : pour chaque valeur, la vitesse de lecture du prompt (`pp`) et de génération (`tg`) avec leur
-écart-type, comparée à la valeur du fichier quand elle fait partie de la liste. Chaque mesure se fait après un échauffement
-(`--echauffement`, 1 par défaut) et se répète (`-r`, 5 par défaut). La commande vérifie avant d'afficher que seul le nombre
-d'experts actifs diffère d'une mesure à l'autre.
-
-Le serveur n'écoute que sur `127.0.0.1`, sur un port libre, avec une clé d'API tirée au hasard pour ce seul lancement et
-jamais écrite. Les requêtes ne passent par aucun proxy, et le serveur est arrêté dans tous les cas, même sur une erreur.
+Au premier lancement après l'installation, un assistant présente l'appli et règle l'essentiel ; il se rouvre depuis les
+Paramètres. La page « Accueil » rappelle ce que fait cette version et où sont tes données.
 
 ## Où sont tes données
 
@@ -112,23 +84,40 @@ Tout est dans `%USERPROFILE%\.Aria-Etabli` :
 
 - `reglages.json` : tes réglages ;
 - `journal.json` : les 500 dernières opérations ;
-- `sauvegardes\` : une copie datée avant chaque modification, et la version précédente de l'appli ;
-- `secrets\` : ce que l'appli garde de secret, chiffré pour ton compte Windows (supprime la ligne si elle n'en garde pas) ;
-- `jeux\` : les jeux de test téléchargés avec ton accord, créé au premier téléchargement ;
-- `cache\` : fichiers temporaires de l'interface.
+- `sauvegardes\` : une copie datée avant chaque modification, et la version précédente de l'appli ; une copie
+  se restaure depuis la page « Journal », après une copie de l'état actuel ;
+- `cache\` : données de l'interface et fichiers de travail, recréés au besoin ;
+- `programme\` : l'appli installée.
 
 Supprimer ce dossier efface tes réglages et tes données : l'appli repart à neuf.
+Pour retirer l'appli elle-même, passe d'abord par « Désinstaller » (voir plus bas).
+
+## Désinstaller
+
+Dans les paramètres, le panneau « Installation » a un bouton « Désinstaller ». Il
+retire tout ce que l'appli a écrit hors de son dossier de données :
+
+- le raccourci du Bureau, seulement s'il pointe vers l'appli ;
+- les fichiers de l'appli dans `programme\`, une fois l'appli fermée ; ce que tu
+  y as ajouté toi-même reste. Pour cela, l'appli laisse une copie de son exe
+  dans `cache\` : elle part avec le dossier de données.
+
+Tes données restent dans `%USERPROFILE%\.Aria-Etabli`, et l'appli te dit où
+elles sont. La case « Supprimer aussi mes données », décochée d'office, efface
+tout ce dossier : cela ne se récupère pas.
 
 ## Mises à jour
 
 Au lancement, l'appli regarde s'il existe une nouvelle version : une seule
 requête, vers la page des versions de ce dépôt sur GitHub, sans rien qui
-t'identifie. Une case des réglages coupe cette recherche.
+t'identifie. Une case des paramètres coupe cette recherche.
 
-Rien ne se télécharge ni ne s'installe sans ton clic sur « Installer la mise à
-jour ». L'appli télécharge alors le zip de la version, vérifie sa taille et son
-empreinte, garde ta version actuelle dans `sauvegardes\versions\`, met la
-nouvelle à sa place et se relance.
+Quand une version plus récente existe, un bandeau « Mise à jour disponible »
+s'affiche en haut de la fenêtre ; « Voir » ouvre le détail et les notes de
+version. Rien ne se télécharge ni ne s'installe sans ton clic sur « Installer la
+mise à jour ». L'appli télécharge alors le zip de la version, vérifie sa taille
+et son empreinte, garde ta version actuelle dans `sauvegardes\versions\`, met
+la nouvelle à sa place et se relance.
 
 Pour revenir à la version précédente : quitte l'appli, puis copie les fichiers
 de `sauvegardes\versions\<version>\` à la place de ceux de l'appli.
@@ -136,68 +125,75 @@ de `sauvegardes\versions\<version>\` à la place de ceux de l'appli.
 ## Sécurité
 
 - **Droits** : l'appli se lance sans droits administrateur.
-- **Connexions sortantes** : `api.github.com` pour chercher une nouvelle version et, seulement avec `--accord`, pour
-  télécharger un jeu de test ; `github.com` et son hôte de téléchargement pour le zip d'une mise à jour, après ton clic ;
-  `127.0.0.1` pour parler au `llama-server` que `mesurer experts` lance, sans rien faire sortir de ta machine. Aucune
-  autre, aucune télémétrie.
-- **Secrets** : ce que l'appli garde, où, comment c'est protégé, et contre quoi
-  cette protection ne joue pas.
+- **Connexions sortantes** : `api.github.com` pour chercher une mise à jour (si la case est cochée), puis `github.com`
+  et son serveur de fichiers pour la télécharger, sur ton clic. Aucune autre, et aucune télémétrie.
+- **Secrets** : Etabli n'en garde aucun.
+
+Signature du code (code signing policy) : voir
+[docs/POLITIQUE-SIGNATURE.md](docs/POLITIQUE-SIGNATURE.md).
 
 Pour signaler une faille : voir [SECURITY.md](SECURITY.md).
 
 ## Limites à connaître
 
-Inspecteur GGUF :
-
-- il lit l'en-tête (métadonnées et description des tenseurs), jamais les poids ;
-- il ne gère pas la version 1 du format ni les fichiers gros-boutistes (big-endian) ;
-- un type de tenseur qu'il ne connaît pas (une quantification propre à un fork de llama.cpp, par exemple) s'affiche
-  `inconnu(N)`, et sa taille, déduite des décalages, est marquée d'un tilde (`~`) : elle est exacte à l'alignement près ;
-- l'exe n'a pas de console : lance la commande depuis les sources, ou depuis l'exe en redirigeant la sortie vers un
-  fichier (`Aria-Etabli.exe inspecter modele.gguf > resume.txt`).
-
-Mesure de vitesse :
-
-- `llama-bench` ne sait pas régler le nombre d'experts actifs d'un modèle MoE : `mesurer bench` ne le fait pas, seule
-  `mesurer experts` (par `llama-server`) le fait ;
-- les vitesses de `bench` et de `experts` viennent de deux protocoles différents : elles ne se comparent pas entre elles ;
-- `mesurer experts` ne mesure que la vitesse, pas la qualité : moins d'experts que prévu à l'entraînement va plus vite
-  et répond moins bien, et plus d'experts n'est pas garanti meilleur ;
-- le prompt de `mesurer experts` est une phrase répétée jusqu'à la taille demandée : le routage des experts d'un MoE
-  dépend du texte, une vraie charge peut donner d'autres vitesses ;
-- le moteur est à fournir avec `--moteur` : Etabli ne lit pas les dossiers des autres applis et n'embarque pas encore de moteur ;
-- un modèle à quantification propre à un fork de llama.cpp (les Bonsai) ne se mesure qu'avec le moteur de ce fork ;
-- l'occupation de la carte graphique n'est relevée qu'une fois avant la mesure, avec `nvidia-smi` s'il est présent : c'est un
-  indice, pas une garantie ;
-- ce sont des vitesses mesurées sur ta machine, avec ton moteur : elles ne valent pas pour une autre configuration.
-
-Mises à jour : l'empreinte SHA-256 vérifie que le téléchargement est intact, pas
-d'où il vient. La provenance repose sur le compte GitHub de l'auteur, sur les
-releases immuables (une version publiée ne change plus) et sur l'attestation de
-provenance que GitHub enregistre pour chaque zip (`gh attestation verify`, voir
-les notes de version). Si le compte de l'auteur était compromis, une version
-piégée pourrait quand même être proposée.
-
-Projet personnel, sans audit de sécurité indépendant.
+- L'appli n'ouvre pas encore de modèle : ni inspection, ni mesure.
+- Aucune version publiée : rien à télécharger pour l'instant.
+- L'exe n'est pas signé : Windows (SmartScreen) peut avertir au premier lancement.
+- Windows sur ARM : par émulation, sans garantie.
+- Mises à jour : l'empreinte SHA-256 vérifie que le téléchargement est intact, pas d'où il vient. La provenance repose
+  sur le compte GitHub de l'auteur, sur les releases immuables (une version publiée ne change plus) et sur
+  l'attestation de provenance que GitHub enregistre pour chaque zip (`gh attestation verify`, voir les notes de
+  version). Si le compte de l'auteur était compromis, une version piégée pourrait quand même être proposée.
+- Si l'appli garde un jour un secret, la protection de Windows (DPAPI) ne l'isolera pas d'un autre programme lancé sous
+  ton compte.
+- Projet personnel, sans audit de sécurité indépendant.
 
 ## Provenance des composants
 
-Section à garder seulement si l'appli embarque un composant tiers. Le détail
-est dans [LICENCES-TIERS.txt](LICENCES-TIERS.txt).
+L'exe embarque Tauri et d'autres bibliothèques Rust, Svelte et deux polices. Le détail est dans
+[LICENCES-TIERS.txt](LICENCES-TIERS.txt).
 
 ## Compiler soi-même
 
-Prérequis de la stack, puis :
+Il faut Rust, installé par [rustup](https://rustup.rs), et Node.js 24 (la version
+exacte, celle de la CI, est dans `.node-version`). Puis, dans
+le dossier du dépôt :
 
 ```powershell
+rustup toolchain install
+.\tools\tester.ps1
 .\build.ps1
 ```
 
-Comment vérifier que l'exe obtenu est le bon.
+`rustup toolchain install` prend la version de Rust écrite dans
+`rust-toolchain.toml`.
+
+Pour le contrôle des dépendances Rust que fait aussi la CI (licences, failles
+connues), installe cargo-deny : `cargo install cargo-deny --version 0.20.2 --locked`.
+Sans lui, `tester.ps1` saute ce contrôle et le dit.
+
+`tester.ps1` lance les contrôles et les tests de l'interface et du Rust ;
+`build.ps1` construit l'exe dans `.work\sortie\`.
 
 ## Structure
 
-L'arborescence commentée, en dix lignes.
+```text
+appli/        l'exe Tauri : identité de l'appli, posée sur le socle partagé
+  capabilities/   ce que la fenêtre principale a le droit d'appeler, en plus de ce que le socle autorise
+interface/    l'interface en Svelte et TypeScript (pages, dialogues, composants)
+tools/        contrôles, version, zip de release
+docs/         logo, fiche du projet, contrat, notes de version
+build.ps1     construction de l'exe
+```
+
+Les règles communes à toutes les applis Aria (données, réseau, installation, mises
+à jour, interface) sont dans [docs/CONTRAT.md](docs/CONTRAT.md), et le guide commun
+(installer, mettre à jour, revenir en arrière, désinstaller) dans
+[docs/GUIDE.md](docs/GUIDE.md). Le socle partagé
+qui les tient (crate `aria-coeur` : dossier de données, réglages, journal, secrets,
+installation, mises à jour, icône, désinstallation) vient du dépôt modèle, à la
+version épinglée dans `appli/Cargo.toml`. Chaque semaine, le workflow « Monter le
+socle » ouvre une PR quand une version plus récente est publiée.
 
 ## Licence
 
