@@ -1,6 +1,6 @@
 // Les commandes Rust de l'appli que l'interface peut appeler (appli\src\commandes.rs), avec leurs types. Celles du
 // socle viennent du paquet aria-interface. Une commande ajoutée ici doit aussi l'être dans appli\build.rs et dans
-// appli\capabilities\principale.json. Les types sont le miroir de metier\src\inspecteur.rs.
+// appli\capabilities\principale.json. Les types sont le miroir de metier\src\inspecteur.rs et metier\src\mesure.rs.
 import { invoke } from '@tauri-apps/api/core';
 
 /** La valeur d'une clé de métadonnées ; un tableau n'en donne qu'un aperçu. */
@@ -89,3 +89,62 @@ export interface Resume {
 
 /** Inspecte un fichier GGUF que l'utilisateur vient de désigner. Lecture seule. */
 export const inspecter = (chemin: string): Promise<Resume> => invoke<Resume>('inspecter', { chemin });
+
+/** Un moteur partagé installé, que la mesure sait piloter. */
+export interface MoteurInstalle {
+  nom: string;
+  version: string;
+}
+
+/** Les réglages d'une mesure ; un champ absent ou nul laisse le moteur choisir. */
+export interface Options {
+  couchesGpu: number | null;
+  expertsCpu: number | null;
+  contexte: number;
+  prompt: number;
+  generation: number;
+  repetitions: number;
+  echauffement: number;
+}
+
+/** Une vitesse, en jetons par seconde. */
+export interface Vitesse {
+  moyenne: number;
+  ecart_type: number;
+  echantillons: number[];
+}
+
+/** La mesure d'un nombre d'experts actifs ; `experts_actifs` est nul pour un modèle dense. */
+export interface Resultat {
+  date: string;
+  configuration: {
+    moteur: { nom: string; version: string; build_info: string | null; carte_graphique: string | null };
+    reglages: { experts_actifs: number | null; prompt_jetons: number; generation_jetons: number };
+  };
+  lecture: Vitesse;
+  generation: Vitesse;
+  jetons_lus: number;
+  avertissements: string[];
+}
+
+/** Une série de mesures ; une panne ou une annulation garde ce qui a déjà été mesuré. */
+export interface Serie {
+  resultats: Resultat[];
+  erreur: string | null;
+  annulee: boolean;
+  avertissements: string[];
+  /** Où la série est gardée, avec sa configuration complète. */
+  fichier: string | null;
+}
+
+/** Les moteurs partagés installés. */
+export const moteursInstalles = (): Promise<MoteurInstalle[]> => invoke<MoteurInstalle[]>('moteurs_installes');
+
+/** Mesure la vitesse d'un modèle désigné, pour chaque nombre d'experts actifs ; liste vide pour un modèle dense. */
+export const mesurerVitesse = (
+  chemin: string,
+  moteur: MoteurInstalle,
+  options: Options,
+  valeurs: number[],
+): Promise<Serie> =>
+  invoke<Serie>('mesurer_vitesse', { chemin, moteur: moteur.nom, version: moteur.version, options, valeurs });

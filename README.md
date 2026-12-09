@@ -19,13 +19,20 @@ page « Inspecter » montre son architecture, ses blocs, ses experts (au total e
 son template de chat, sa quantification et ses tenseurs. Chaque valeur d'architecture est donnée avec la clé du fichier
 d'où elle vient. Le fichier n'est ouvert qu'en lecture.
 
-⚠️ **La mesure de vitesse et de qualité n'est pas encore là.**
+Elle sait aussi **mesurer la vitesse** du modèle ouvert selon le nombre d'experts actifs : la page « Mesurer » lance un
+`llama-server` par valeur, sans écrire le modèle, puis montre la lecture du prompt et la génération en jetons par
+seconde, en tableau et en courbes.
+
+⚠️ **La qualité des réponses n'est pas encore mesurée** : une vitesse plus haute avec moins d'experts ne dit rien de ce
+que vaut le modèle ainsi réglé.
 
 ## Avant de commencer
 
 Windows 11, ou Windows 10 22H2, en 64 bits. L'appli ne demande rien d'autre à installer : WebView2, le moteur
-d'affichage de Windows, y est déjà présent (s'il manque, voir « Si ça ne marche pas »). Pas de droits administrateur,
-aucun port ouvert.
+d'affichage de Windows, y est déjà présent (s'il manque, voir « Si ça ne marche pas »). Pas de droits administrateur.
+
+Pour mesurer, il faut aussi un moteur llama.cpp dans `%USERPROFILE%\.Aria\moteurs` (installé par une autre appli Aria),
+et une carte graphique NVIDIA si tu veux des chiffres de carte graphique.
 
 ## Installation
 
@@ -85,6 +92,8 @@ Paramètres.
 1. Ouvre la page « Inspecter ».
 2. Clique sur « Ouvrir un modèle » et choisis un fichier `.gguf`, ou dépose-le sur la fenêtre.
 3. Lis la fiche du modèle ; les onglets donnent les tenseurs, les métadonnées et le template de chat.
+4. Ouvre « Mesurer », choisis le moteur et les nombres d'experts, puis « Mesurer ». Compte quelques minutes ;
+   « Annuler » arrête la série.
 
 ## Où sont tes données
 
@@ -92,12 +101,16 @@ Tout est dans `%USERPROFILE%\.Aria-Etabli` :
 
 - `reglages.json` : tes réglages ;
 - `journal.json` : les 500 dernières opérations ;
+- `mesures\` : chaque série de mesures, avec sa configuration complète ;
 - `sauvegardes\` : une copie datée avant chaque modification, et la version précédente de l'appli ; une copie
   se restaure depuis la page « Journal », après une copie de l'état actuel ;
 - `cache\` : données de l'interface et fichiers de travail, recréés au besoin ;
 - `programme\` : l'appli installée.
 
-Supprimer ce dossier efface tes réglages et tes données : l'appli repart à neuf.
+Dans le dossier commun `%USERPROFILE%\.Aria`, Etabli note seulement quel moteur elle utilise (`usage.json`) et, le temps
+d'une mesure, la mémoire de la carte qu'elle occupe.
+
+Supprimer le dossier de données efface tes réglages et tes données : l'appli repart à neuf.
 Pour retirer l'appli elle-même, passe d'abord par « Désinstaller » (voir plus bas).
 
 ## Désinstaller
@@ -135,7 +148,8 @@ de `sauvegardes\versions\<version>\` à la place de ceux de l'appli.
 - **Droits** : l'appli se lance sans droits administrateur.
 - **Connexions sortantes** : `api.github.com` pour chercher une mise à jour (si la case est cochée), puis `github.com`
   et son serveur de fichiers pour la télécharger, sur ton clic. Aucune autre, et aucune télémétrie.
-- **Secrets** : Etabli n'en garde aucun.
+- **Pendant une mesure** : le `llama-server` n'écoute que sur ta machine (`127.0.0.1`), exige une clé tirée au hasard
+  pour ce seul lancement, et s'arrête avec l'appli, même fermée brutalement.- **Secrets** : Etabli n'en garde aucun.
 
 Signature du code (code signing policy) : voir
 [docs/POLITIQUE-SIGNATURE.md](docs/POLITIQUE-SIGNATURE.md).
@@ -144,8 +158,10 @@ Pour signaler une faille : voir [SECURITY.md](SECURITY.md).
 
 ## Limites à connaître
 
-- L'appli ne mesure encore ni la vitesse ni la qualité d'un modèle, et ne change aucun réglage.
-- Format GGUF (versions 2 et 3) seulement ; les fichiers gros-boutistes (« big-endian ») ne sont pas lus.
+- La qualité des réponses n'est pas mesurée ; un réglage n'est pas enregistré, il ne vaut que le temps de la mesure.
+- Une vitesse dépend de ce qui occupe la carte à cet instant : compare des séries faites dans les mêmes conditions.
+- La mesure lance l'exécutable du dossier commun, que tout programme de ton compte peut modifier ; et un fichier de
+  modèle piégé pourrait viser une faille de llama.cpp. N'ouvre que des modèles dont tu connais l'origine.- Format GGUF (versions 2 et 3) seulement ; les fichiers gros-boutistes (« big-endian ») ne sont pas lus.
 - Un type de quantification inconnu de l'appli s'affiche « inconnu(N) » ; sa taille est alors déduite, pas calculée.
 - Aucune version publiée : rien à télécharger pour l'instant.
 - L'exe n'est pas signé : Windows (SmartScreen) peut avertir au premier lancement.
@@ -188,9 +204,9 @@ Sans lui, `tester.ps1` saute ce contrôle et le dit.
 ## Structure
 
 ```text
-appli/        l'exe Tauri : identité de l'appli et sa commande, posées sur le socle partagé
+appli/        l'exe Tauri : identité de l'appli et ses commandes, posées sur le socle partagé
   capabilities/   ce que la fenêtre principale a le droit d'appeler, en plus de ce que le socle autorise
-metier/       le métier sans fenêtre : lecteur et inspecteur GGUF, avec leurs tests
+metier/       le métier sans fenêtre : lecteur GGUF, inspecteur et mesure de vitesse, avec leurs tests
 interface/    l'interface en Svelte et TypeScript (pages, dialogues, composants)
 tools/        contrôles, version, zip de release
 docs/         logo, fiche du projet, contrat, notes de version
