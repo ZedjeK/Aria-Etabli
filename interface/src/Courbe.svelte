@@ -1,19 +1,21 @@
 <!--
-  Une courbe de vitesse selon le nombre d'experts actifs : une seule série, son titre la nomme. Le tableau de la page
-  donne les mêmes valeurs en texte.
+  Une courbe selon le nombre d'experts actifs : une seule série, son titre la nomme, avec l'incertitude de chaque
+  point. Le tableau de la page donne les mêmes valeurs en texte.
 -->
 <script lang="ts">
   import { DESSIN, courbe, type Mesuree } from './courbe';
 
   interface Props {
     titre: string;
-    serie: 'lecture' | 'generation';
+    serie: 'lecture' | 'generation' | 'qualite';
     mesurees: Mesuree[];
     /** Le nombre d'experts du fichier, étiqueté comme les extrémités. */
     repere: number | null;
+    /** Ce que dit un point au survol. */
+    legende: (p: Mesuree) => string;
   }
 
-  let { titre, serie, mesurees, repere }: Props = $props();
+  let { titre, serie, mesurees, repere, legende }: Props = $props();
 
   const dessin = $derived(courbe(mesurees, repere));
   const chiffre = (n: number): string => n.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
@@ -30,11 +32,11 @@
     <path class="ligne" d={dessin.ligne} />
     {#each dessin.points as p (p.experts)}
       <g class="point">
-        <title>{p.experts} experts : {chiffre(p.vitesse)} jetons par seconde, ± {chiffre(p.ecart)}</title>
-        <line class="ecart" x1={p.x} x2={p.x} y1={p.haut} y2={p.bas} />
+        <title>{legende(p)}</title>
+        <line class="ecart" x1={p.x} x2={p.x} y1={p.yHaut} y2={p.yBas} />
         <circle class="marque" cx={p.x} cy={p.y} r="4.5" />
         <circle class="cible" cx={p.x} cy={p.y} r="14" />
-        {#if p.etiquette}<text class="valeur" x={p.x} y={p.y - 11}>{chiffre(p.vitesse)}</text>{/if}
+        {#if p.etiquette}<text class="valeur" x={p.x} y={p.y - 11}>{chiffre(p.valeur)}</text>{/if}
       </g>
       <text class="axe milieu" x={p.x} y={hauteur - bas + 16}>{p.experts}</text>
     {/each}
@@ -50,7 +52,8 @@
   .lecture {
     --serie: var(--bleu);
   }
-  .generation {
+  .generation,
+  .qualite {
     --serie: #1fa9b8;
   }
   figcaption {

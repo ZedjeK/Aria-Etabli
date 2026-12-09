@@ -7,6 +7,7 @@
 
 mod carte;
 mod commandes;
+mod evaluer;
 mod mesurer;
 mod processus;
 
@@ -46,7 +47,10 @@ fn main() {
             tauri::generate_handler![
                 commandes::inspecter,
                 mesurer::moteurs_installes,
-                mesurer::mesurer_vitesse
+                mesurer::mesurer_vitesse,
+                evaluer::etat_jeu,
+                evaluer::telecharger_jeu,
+                evaluer::mesurer_qualite
             ],
         )
         .menu_icone(MENU_ICONE)

@@ -1,6 +1,6 @@
 // Les commandes Rust de l'appli que l'interface peut appeler (appli\src\commandes.rs), avec leurs types. Celles du
 // socle viennent du paquet aria-interface. Une commande ajoutée ici doit aussi l'être dans appli\build.rs et dans
-// appli\capabilities\principale.json. Les types sont le miroir de metier\src\inspecteur.rs et metier\src\mesure.rs.
+// appli\capabilities\principale.json. Les types sont le miroir de metier\src : inspecteur.rs, mesure.rs, qualite.rs.
 import { invoke } from '@tauri-apps/api/core';
 
 /** La valeur d'une clé de métadonnées ; un tableau n'en donne qu'un aperçu. */
@@ -128,8 +128,8 @@ export interface Resultat {
 }
 
 /** Une série de mesures ; une panne ou une annulation garde ce qui a déjà été mesuré. */
-export interface Serie {
-  resultats: Resultat[];
+export interface Serie<R = Resultat> {
+  resultats: R[];
   erreur: string | null;
   annulee: boolean;
   avertissements: string[];
@@ -148,3 +148,63 @@ export const mesurerVitesse = (
   valeurs: number[],
 ): Promise<Serie> =>
   invoke<Serie>('mesurer_vitesse', { chemin, moteur: moteur.nom, version: moteur.version, options, valeurs });
+
+/** Un fichier du jeu de test, et s'il est là et conforme. */
+export interface EtatFichier {
+  nom: string;
+  taille: number;
+  present: boolean;
+}
+
+/** Ce qu'on sait du jeu GSM8K avant tout téléchargement. */
+export interface EtatJeu {
+  fichiers: EtatFichier[];
+  dossier: string;
+  commit: string;
+}
+
+/** Une proportion de bonnes réponses et son intervalle de Wilson à 95 %. */
+export interface Score {
+  bonnes: number;
+  total: number;
+  proportion: number;
+  wilson_bas: number;
+  wilson_haut: number;
+}
+
+/** La façon de questionner : avec le gabarit de chat du modèle, ou en complétion brute. */
+export type Mode = 'chat' | 'brut';
+
+/** La qualité mesurée pour un nombre d'experts actifs ; les réponses sont dans le fichier gardé. */
+export interface ResultatQualite {
+  date: string;
+  configuration: {
+    moteur: { nom: string; version: string; carte_graphique: string | null };
+    reglages: { experts_actifs: number | null };
+    protocole: { mode: Mode };
+    questions: number;
+  };
+  strict: Score;
+  flexible: Score;
+}
+
+/** Le jeu GSM8K est-il là ? Aucune connexion. */
+export const etatJeu = (): Promise<EtatJeu> => invoke<EtatJeu>('etat_jeu');
+
+/** Télécharge ce qui manque du jeu, et le vérifie. */
+export const telechargerJeu = (): Promise<EtatJeu> => invoke<EtatJeu>('telecharger_jeu');
+
+/** Évalue un modèle désigné sur les mêmes questions, pour chaque nombre d'experts actifs. */
+export const mesurerQualite = (
+  chemin: string,
+  moteur: MoteurInstalle,
+  valeurs: number[],
+  questions: number,
+  mode: Mode,
+): Promise<Serie<ResultatQualite>> =>
+  invoke<Serie<ResultatQualite>>('mesurer_qualite', {
+    chemin,
+    moteur: moteur.nom,
+    version: moteur.version,
+    epreuve: { valeurs, questions, mode },
+  });

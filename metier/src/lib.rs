@@ -5,6 +5,7 @@ pub mod banc;
 pub mod gguf;
 pub mod inspecteur;
 pub mod mesure;
+pub mod qualite;
 pub mod serveur;
 
 #[cfg(test)]

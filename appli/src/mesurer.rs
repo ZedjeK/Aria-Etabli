@@ -1,11 +1,12 @@
-//! Les commandes de la mesure de vitesse : les moteurs partagés installés, et la série de mesures. Le métier est dans
-//! la crate etabli-metier ; ici, ce qui touche à Windows, au dossier commun et au dossier de données.
+//! Les commandes de mesure : les moteurs partagés installés, la série de vitesses, et ce que toute série partage
+//! (réservation, carte graphique, serveur attaché à l'appli, fichier gardé). Le métier est dans la crate
+//! etabli-metier ; ici, ce qui touche à Windows, au dossier commun et au dossier de données.
 
 use std::path::{Path, PathBuf};
 use std::process::Child;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use aria_coeur::carte_graphique;
+use aria_coeur::carte_graphique::{self, Declaration};
 use aria_coeur::commun::Commun;
 use aria_coeur::donnees::{Dossier, ecrire_entier};
 use aria_coeur::fenetre::{Etat, fichiers, taches};
@@ -13,7 +14,7 @@ use aria_coeur::journal;
 use aria_coeur::mises_a_jour::{Version, ecrire_version};
 use aria_coeur::moteurs::{self, Plage};
 use etabli_metier::banc::{self, Demande, Serie, Suivi};
-use etabli_metier::mesure::Options;
+use etabli_metier::mesure::{Options, Resultat};
 use serde::Serialize;
 use tauri::{AppHandle, State};
 use time::OffsetDateTime;
@@ -28,14 +29,14 @@ const APPLI: &str = "Aria-Etabli";
 const MOTEURS: [(&str, Version); 2] = [("llama-cpp", (1, 0, 0)), ("llama-prism", (0, 0, 0))];
 const EXECUTABLE: &str = "llama-server.exe";
 
-/// Une seule mesure à la fois : deux serveurs fausseraient les vitesses l'un de l'autre.
+/// Une seule série à la fois : deux serveurs fausseraient les vitesses l'un de l'autre.
 static EN_COURS: AtomicBool = AtomicBool::new(false);
 
 /// Dit pourquoi une mise à jour doit attendre, ou rien.
 pub fn occupee(_app: &AppHandle) -> Option<String> {
     EN_COURS
         .load(Ordering::SeqCst)
-        .then(|| "Une mesure de vitesse est en cours.".to_owned())
+        .then(|| "Une mesure est en cours.".to_owned())
 }
 
 struct Reservation;
@@ -106,7 +107,7 @@ fn maintenant() -> String {
         .unwrap_or_default()
 }
 
-struct SuiviFenetre {
+pub struct SuiviFenetre {
     tache: taches::Tache,
     attache: Attache,
 }
@@ -131,14 +132,73 @@ impl Suivi for SuiviFenetre {
 
 /// Une série rendue à la page, avec le fichier où elle est gardée.
 #[derive(Serialize)]
-pub struct SerieRendue {
+pub struct SerieRendue<R> {
     #[serde(flatten)]
-    pub serie: Serie,
+    pub serie: Serie<R>,
     pub fichier: Option<String>,
 }
 
-/// Garde la série, avec sa configuration complète, dans `mesures\` du dossier de données.
-fn garder(dossier: &Dossier, modele: &Path, serie: &Serie) -> Result<PathBuf, String> {
+/// Ce qu'une série réserve avant de commencer, et rend en finissant.
+pub struct Preparation {
+    _reservation: Reservation,
+    _declaration: Declaration,
+    avertissements: Vec<String>,
+    executable: PathBuf,
+    moteur: MoteurInstalle,
+    suivi: SuiviFenetre,
+}
+
+/// Vérifie le modèle et le moteur, réserve la carte, et ouvre la tâche.
+pub fn preparer(
+    app: &AppHandle,
+    etat: &Etat,
+    chemin: &Path,
+    moteur: &str,
+    version: &str,
+    libelle: &str,
+) -> Result<Preparation, String> {
+    // L'interface n'est pas de confiance : seul un chemin choisi par l'utilisateur est lu.
+    if !fichiers::accorde(app, chemin) {
+        return Err("Ce modèle n'a pas été désigné : ouvre-le d'abord dans « Inspecter ».".to_owned());
+    }
+    let commun = Commun::du_profil()?;
+    // Le moteur vient de la liste des installés : l'interface ne donne jamais un chemin d'exécutable.
+    let (choisi, numero, executable) = installes(&commun)
+        .into_iter()
+        .find(|(m, _, _)| m.nom == moteur && m.version == version)
+        .ok_or("Ce moteur n'est pas installé dans le dossier commun.")?;
+    let reservation = Reservation::prendre()?;
+
+    let avertissements = carte_graphique::autres(&commun, APPLI)
+        .into_iter()
+        .map(|o| {
+            format!(
+                "{} occupe déjà {} Mo de la carte graphique : les résultats peuvent s'en ressentir.",
+                o.appli, o.mo
+            )
+        })
+        .collect();
+    let mo = std::fs::metadata(chemin).map_or(0, |m| m.len() / 1_000_000);
+    let declaration = carte_graphique::declarer(&commun, APPLI, mo)?;
+    if let Err(e) = moteurs::declarer_moteur(&commun, APPLI, &choisi.nom, numero) {
+        journal::consigner(&etat.dossier, "mesure", &format!("moteur non déclaré : {e}"));
+    }
+
+    Ok(Preparation {
+        _reservation: reservation,
+        _declaration: declaration,
+        avertissements,
+        executable,
+        moteur: choisi,
+        suivi: SuiviFenetre {
+            tache: taches::commencer(app, libelle),
+            attache: Attache::nouvelle()?,
+        },
+    })
+}
+
+/// Garde une série, avec sa configuration complète, dans `mesures\` du dossier de données.
+fn garder<T: Serialize>(dossier: &Dossier, modele: &Path, genre: &str, serie: &T) -> Result<PathBuf, String> {
     let quand: String = maintenant()
         .chars()
         .take(19)
@@ -159,10 +219,77 @@ fn garder(dossier: &Dossier, modele: &Path, serie: &Serie) -> Result<PathBuf, St
         .collect();
     let mesures = dossier.racine().join("mesures");
     std::fs::create_dir_all(&mesures).map_err(|e| format!("Série non gardée : {e}."))?;
-    let chemin = mesures.join(format!("{quand}-{nom}.json"));
+    let chemin = mesures.join(format!("{quand}-{genre}-{nom}.json"));
     let texte = serde_json::to_vec_pretty(serie).map_err(|e| format!("Série non gardée : {e}."))?;
     ecrire_entier(&chemin, &texte).map_err(|e| format!("Série non gardée : {e}."))?;
     Ok(chemin)
+}
+
+impl Preparation {
+    /// Mène la série, la note au journal, la garde, et ferme la tâche.
+    pub fn mener<R: Serialize>(
+        self,
+        etat: &Etat,
+        chemin: &Path,
+        genre: &str,
+        options: Options,
+        valeurs: Vec<u32>,
+        serie: impl FnOnce(&Demande<'_>, &mut dyn Suivi) -> Result<Serie<R>, String>,
+    ) -> Result<SerieRendue<R>, String> {
+        let Preparation {
+            _reservation,
+            _declaration,
+            mut avertissements,
+            executable,
+            moteur,
+            mut suivi,
+        } = self;
+        let demande = Demande {
+            executable: &executable,
+            modele: chemin,
+            moteur_nom: &moteur.nom,
+            moteur_version: &moteur.version,
+            carte_graphique: carte::nom(),
+            options,
+            valeurs,
+        };
+        let mut serie = match serie(&demande, &mut suivi) {
+            Ok(serie) => serie,
+            Err(raison) => {
+                suivi.tache.finir(Err(raison.clone()));
+                return Err(raison);
+            }
+        };
+        serie.avertissements.append(&mut avertissements);
+
+        let nom = chemin
+            .file_name()
+            .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+        let bilan = format!(
+            "{genre} : {nom} avec {} {} : {} valeur(s){}",
+            moteur.nom,
+            moteur.version,
+            serie.resultats.len(),
+            if serie.annulee { ", annulée" } else { "" }
+        );
+        journal::consigner(&etat.dossier, "mesure", &bilan);
+        let fichier = if serie.resultats.is_empty() {
+            None
+        } else {
+            match garder(&etat.dossier, chemin, genre, &serie) {
+                Ok(chemin) => Some(chemin.display().to_string()),
+                Err(e) => {
+                    serie.avertissements.push(e);
+                    None
+                }
+            }
+        };
+        suivi.tache.finir(match &serie.erreur {
+            Some(erreur) => Err(erreur.clone()),
+            None => Ok(bilan),
+        });
+        Ok(SerieRendue { serie, fichier })
+    }
 }
 
 /// Mesure la vitesse d'un modèle que l'utilisateur a désigné, pour chaque nombre d'experts actifs demandé.
@@ -179,82 +306,13 @@ pub fn mesurer_vitesse(
     version: String,
     options: Options,
     valeurs: Vec<u32>,
-) -> Result<SerieRendue, String> {
-    // L'interface n'est pas de confiance : seul un chemin choisi par l'utilisateur est lu.
-    if !fichiers::accorde(&app, &chemin) {
-        return Err("Ce modèle n'a pas été désigné : ouvre-le d'abord dans « Inspecter ».".to_owned());
-    }
-    let commun = Commun::du_profil()?;
-    // Le moteur vient de la liste des installés : l'interface ne donne jamais un chemin d'exécutable.
-    let (choisi, numero, executable) = installes(&commun)
-        .into_iter()
-        .find(|(m, _, _)| m.nom == moteur && m.version == version)
-        .ok_or("Ce moteur n'est pas installé dans le dossier commun.")?;
-    let _reservation = Reservation::prendre()?;
-
-    let mut avertissements: Vec<String> = carte_graphique::autres(&commun, APPLI)
-        .into_iter()
-        .map(|o| {
-            format!(
-                "{} occupe déjà {} Mo de la carte graphique : les vitesses peuvent être faussées.",
-                o.appli, o.mo
-            )
-        })
-        .collect();
-    let mo = std::fs::metadata(&chemin).map_or(0, |m| m.len() / 1_000_000);
-    let _declaration = carte_graphique::declarer(&commun, APPLI, mo)?;
-    if let Err(e) = moteurs::declarer_moteur(&commun, APPLI, &choisi.nom, numero) {
-        journal::consigner(&etat.dossier, "mesure", &format!("moteur non déclaré : {e}"));
-    }
-
-    let mut suivi = SuiviFenetre {
-        tache: taches::commencer(&app, "Mesure de vitesse"),
-        attache: Attache::nouvelle()?,
-    };
-    let demande = Demande {
-        executable: &executable,
-        modele: &chemin,
-        moteur_nom: &choisi.nom,
-        moteur_version: &choisi.version,
-        carte_graphique: carte::nom(),
+) -> Result<SerieRendue<Resultat>, String> {
+    preparer(&app, &etat, &chemin, &moteur, &version, "Mesure de vitesse")?.mener(
+        &etat,
+        &chemin,
+        "vitesse",
         options,
         valeurs,
-    };
-    let issue = banc::mesurer(&demande, &mut suivi);
-    let mut serie = match issue {
-        Ok(serie) => serie,
-        Err(raison) => {
-            suivi.tache.finir(Err(raison.clone()));
-            return Err(raison);
-        }
-    };
-    serie.avertissements.append(&mut avertissements);
-
-    let nom = chemin
-        .file_name()
-        .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-    let bilan = format!(
-        "{nom} avec {} {} : {} mesure(s){}",
-        choisi.nom,
-        choisi.version,
-        serie.resultats.len(),
-        if serie.annulee { ", annulée" } else { "" }
-    );
-    journal::consigner(&etat.dossier, "mesure", &bilan);
-    let fichier = if serie.resultats.is_empty() {
-        None
-    } else {
-        match garder(&etat.dossier, &chemin, &serie) {
-            Ok(chemin) => Some(chemin.display().to_string()),
-            Err(e) => {
-                serie.avertissements.push(e);
-                None
-            }
-        }
-    };
-    suivi.tache.finir(match &serie.erreur {
-        Some(erreur) => Err(erreur.clone()),
-        None => Ok(bilan),
-    });
-    Ok(SerieRendue { serie, fichier })
+        banc::mesurer,
+    )
 }

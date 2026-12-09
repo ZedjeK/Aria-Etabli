@@ -1,7 +1,6 @@
-//! La mesure de vitesse : pour chaque nombre d'experts actifs, un serveur est lancé avec le réglage, mesuré, puis
-//! arrêté. Le modèle n'est jamais écrit : le réglage vit dans les arguments de lancement.
+//! Le banc : pour chaque nombre d'experts actifs, un serveur est lancé avec le réglage, mesuré, puis arrêté. Le modèle n'est jamais écrit : le réglage vit dans les arguments de lancement.
 //!
-//! La requête donne le prompt en jetons (taille exacte), interdit de s'arrêter avant la fin (`ignore_eos`), à
+//! Pour la vitesse, la requête donne le prompt en jetons (taille exacte), interdit de s'arrêter avant la fin (`ignore_eos`), à
 //! température 0 et sans cache de prompt. Les vitesses sont celles que le serveur déclare dans `timings`.
 
 use std::path::Path;
@@ -17,6 +16,7 @@ use crate::mesure::{
     Configuration, GRAINE, ModeleDecrit, MoteurDecrit, Options, ReglagesEmployes, Resultat, Vitesse,
     valeurs_valides,
 };
+use crate::qualite::{self, ConfigurationQualite, Mode, Question, ReglagesQualite, Reponse, ResultatQualite};
 use crate::serveur::{self, Client, Serveur};
 
 const TEXTE_BASE: &str = "Le chat dort sur le canapé pendant que la pluie tombe doucement sur la ville. ";
@@ -57,8 +57,8 @@ pub struct Demande<'a> {
 
 /// Une série de mesures. Une panne ou une annulation garde ce qui a déjà été mesuré.
 #[derive(Debug, Serialize)]
-pub struct Serie {
-    pub resultats: Vec<Resultat>,
+pub struct Serie<R> {
+    pub resultats: Vec<R>,
     pub erreur: Option<String>,
     pub annulee: bool,
     /// Ce qui vaut pour toute la série.
@@ -70,6 +70,8 @@ struct Modele {
     decrit: ModeleDecrit,
     experts: Option<(String, Option<i64>, i64)>,
     types_inconnus: bool,
+    /// Le fichier porte un gabarit de chat.
+    gabarit: bool,
 }
 
 fn decrire(resume: Resume, fichier: String) -> Modele {
@@ -83,6 +85,7 @@ fn decrire(resume: Resume, fichier: String) -> Modele {
     };
     Modele {
         types_inconnus: !resume.tenseurs.octets_exacts,
+        gabarit: resume.tokenizer.template_de_chat.present,
         experts,
         decrit: ModeleDecrit {
             fichier,
@@ -225,23 +228,31 @@ fn avertissements(
             ));
         } else if demandes < natif {
             liste.push(format!(
-                "Moins d'experts actifs que les {natif} du fichier : la qualité baisse probablement, elle n'est pas \
-                 mesurée ici."
+                "Moins d'experts actifs que les {natif} du fichier : la qualité peut baisser, vérifie-la dans la page « Qualité »."
             ));
         }
     }
     liste
 }
 
-/// Mesure un nombre d'experts (ou le modèle tel quel). `None` si l'utilisateur annule.
-fn mesurer_une(
+/// Un serveur chargé avec ce réglage d'experts, qui exige sa clé, et ce qu'on sait de lui.
+struct Pret {
+    /// Arrêté quand cette valeur est lâchée.
+    _serveur: Serveur,
+    client: Client,
+    build_info: Option<String>,
+    /// Utilisation de la carte avant de charger le modèle : après, elle dirait notre propre charge.
+    occupation: Option<u32>,
+}
+
+/// Lance le serveur et attend qu'il soit prêt. `None` si l'utilisateur annule pendant le chargement.
+fn lancer(
     demande: &Demande<'_>,
     modele: &Modele,
     experts: Option<u32>,
     suivi: &mut dyn Suivi,
-    part: (f64, f64),
-) -> Result<Option<Resultat>, String> {
-    // Relevé avant de charger le modèle : après, il dirait notre propre charge.
+    part: f64,
+) -> Result<Option<Pret>, String> {
     let occupation = suivi.occupation_carte();
     let port = serveur::port_libre()?;
     let cle = serveur::cle_aleatoire()?;
@@ -252,7 +263,7 @@ fn mesurer_une(
         .map(|((nom, _, _), n)| (nom.as_str(), n));
     let args = serveur::arguments(demande.modele, port, &demande.options, surcharge);
     let libelle = experts.map_or_else(String::new, |n| format!("{n} experts actifs, "));
-    suivi.avancer(part.0, &format!("{libelle}chargement du modèle"));
+    suivi.avancer(part, &format!("{libelle}chargement du modèle"));
     let mut lance = Serveur::lancer(demande.executable, &args, &cle, |enfant| suivi.confier(enfant))?;
     let client = Client::new(port, &cle);
     let pret = lance
@@ -271,29 +282,61 @@ fn mesurer_une(
         return Ok(None);
     }
     client.exiger_la_cle()?;
-    let props = client.appeler("/props", None, Duration::from_secs(60))?;
+    let build_info = client
+        .appeler("/props", None, Duration::from_secs(60))?
+        .get("build_info")
+        .and_then(Value::as_str)
+        .map(str::to_owned);
+    Ok(Some(Pret {
+        _serveur: lance,
+        client,
+        build_info,
+        occupation,
+    }))
+}
+
+fn moteur_decrit(demande: &Demande<'_>, build_info: Option<String>) -> MoteurDecrit {
+    MoteurDecrit {
+        nom: demande.moteur_nom.to_owned(),
+        version: demande.moteur_version.to_owned(),
+        build_info,
+        carte_graphique: demande.carte_graphique.clone(),
+        systeme: std::env::consts::OS.to_owned(),
+    }
+}
+
+/// La clé surchargée, la valeur du fichier et le nombre total d'experts.
+fn experts_du(modele: &Modele) -> (Option<String>, Option<i64>, Option<i64>) {
+    modele
+        .experts
+        .as_ref()
+        .map_or((None, None, None), |(c, n, t)| (Some(c.clone()), *n, Some(*t)))
+}
+
+/// Mesure la vitesse pour un nombre d'experts (ou le modèle tel quel). `None` si l'utilisateur annule.
+fn mesurer_une(
+    demande: &Demande<'_>,
+    modele: &Modele,
+    experts: Option<u32>,
+    suivi: &mut dyn Suivi,
+    part: (f64, f64),
+) -> Result<Option<Resultat>, String> {
+    let Some(pret) = lancer(demande, modele, experts, suivi, part.0)? else {
+        return Ok(None);
+    };
     let Some((lecture, generation, jetons_lus)) =
-        chronometrer(&client, &demande.options, experts, suivi, part)?
+        chronometrer(&pret.client, &demande.options, experts, suivi, part)?
     else {
         return Ok(None);
     };
 
     let options = &demande.options;
-    let (cle_experts, natif, totaux) = modele
-        .experts
-        .as_ref()
-        .map_or((None, None, None), |(c, n, t)| (Some(c.clone()), *n, Some(*t)));
+    let (cle_experts, natif, totaux) = experts_du(modele);
     Ok(Some(Resultat {
         date: suivi.maintenant(),
         configuration: Configuration {
             modele: modele.decrit.clone(),
-            moteur: MoteurDecrit {
-                nom: demande.moteur_nom.to_owned(),
-                version: demande.moteur_version.to_owned(),
-                build_info: props.get("build_info").and_then(Value::as_str).map(str::to_owned),
-                carte_graphique: demande.carte_graphique.clone(),
-                systeme: std::env::consts::OS.to_owned(),
-            },
+            moteur: moteur_decrit(demande, pret.build_info),
             reglages: ReglagesEmployes {
                 experts_actifs: experts,
                 experts_actifs_fichier: natif,
@@ -318,16 +361,151 @@ fn mesurer_une(
         lecture,
         generation,
         jetons_lus,
-        occupation_gpu_avant: occupation,
-        avertissements: avertissements(occupation, options, natif, experts),
+        occupation_gpu_avant: pret.occupation,
+        avertissements: avertissements(pret.occupation, options, natif, experts),
     }))
 }
 
-/// Mène la série. Tout est vérifié avant de lancer le moindre serveur.
-///
-/// # Errors
-/// Réglages hors bornes, modèle illisible, ou valeurs d'experts qui ne conviennent pas à ce modèle.
-pub fn mesurer(demande: &Demande<'_>, suivi: &mut dyn Suivi) -> Result<Serie, String> {
+/// La réponse du modèle à une question, et s'il a réfléchi malgré la consigne.
+fn poser(
+    client: &Client,
+    mode: Mode,
+    exemples: &[Question],
+    question: &str,
+) -> Result<(String, bool), String> {
+    let protocole = qualite::protocole(mode);
+    let (chemin, corps) = match mode {
+        Mode::Chat => (
+            "/v1/chat/completions",
+            json!({
+                "messages": qualite::messages(exemples, question), "max_tokens": protocole.jetons_max,
+                "temperature": 0, "seed": protocole.graine, "cache_prompt": false, "stream": false,
+                "chat_template_kwargs": { "enable_thinking": false },
+            }),
+        ),
+        Mode::Brut => (
+            "/completion",
+            json!({
+                "prompt": qualite::construire_prompt(exemples, question), "n_predict": protocole.jetons_max,
+                "temperature": 0, "seed": protocole.graine, "stop": protocole.arrets,
+                "cache_prompt": false, "stream": false,
+            }),
+        ),
+    };
+    let rendu = client.appeler(chemin, Some(&corps), DELAI_REQUETE)?;
+    let (texte, reflexion) = match mode {
+        Mode::Chat => (
+            rendu.pointer("/choices/0/message/content"),
+            rendu
+                .pointer("/choices/0/message/reasoning_content")
+                .and_then(Value::as_str)
+                .is_some_and(|r| !r.trim().is_empty()),
+        ),
+        Mode::Brut => (rendu.get("content"), false),
+    };
+    // Un modèle qui a tout dépensé à réfléchir peut ne rien répondre : c'est une réponse fausse, pas une panne.
+    let texte = match texte {
+        Some(Value::String(t)) => t.clone(),
+        Some(Value::Null) => String::new(),
+        _ => return Err("llama-server n'a pas rendu de texte : version du moteur non gérée ?".to_owned()),
+    };
+    Ok((texte, reflexion))
+}
+
+/// Pose les questions à un serveur prêt. `None` si l'annulation arrive entre deux questions : une valeur incomplète ne
+/// se compare pas aux autres.
+fn interroger(
+    client: &Client,
+    mode: Mode,
+    exemples: &[Question],
+    questions: &[Question],
+    experts: Option<u32>,
+    suivi: &mut dyn Suivi,
+    part: (f64, f64),
+) -> Result<Option<(Vec<Reponse>, bool)>, String> {
+    let nom = experts.map_or_else(String::new, |n| format!("{n} experts actifs, "));
+    let total = questions.len();
+    let mut reponses: Vec<Reponse> = Vec::with_capacity(total);
+    let mut reflexion = false;
+    for (rang, question) in questions.iter().enumerate() {
+        if suivi.annulee() {
+            return Ok(None);
+        }
+        let justes = reponses.iter().filter(|r| r.note.strict).count();
+        let fait = 0.1 + 0.9 * rang as f64 / total as f64;
+        suivi.avancer(
+            part.0 + part.1 * fait,
+            &format!("{nom}question {} sur {total}, {justes} juste(s)", rang + 1),
+        );
+        let (texte, a_reflechi) = poser(client, mode, exemples, &question.question)?;
+        reflexion |= a_reflechi;
+        reponses.push(Reponse {
+            numero: rang as u32 + 1,
+            note: qualite::noter(&texte, &question.answer),
+            texte,
+        });
+    }
+    Ok(Some((reponses, reflexion)))
+}
+
+/// Évalue la qualité pour un nombre d'experts. `None` si l'utilisateur annule.
+fn evaluer_une(
+    demande: &Demande<'_>,
+    modele: &Modele,
+    jeu: (&[Question], &[Question]),
+    mode: Mode,
+    experts: Option<u32>,
+    suivi: &mut dyn Suivi,
+    part: (f64, f64),
+) -> Result<Option<ResultatQualite>, String> {
+    let Some(pret) = lancer(demande, modele, experts, suivi, part.0)? else {
+        return Ok(None);
+    };
+    let Some((reponses, reflexion)) = interroger(&pret.client, mode, jeu.0, jeu.1, experts, suivi, part)?
+    else {
+        return Ok(None);
+    };
+    let total = reponses.len() as u32;
+    let compter = |juste: fn(&Reponse) -> bool| reponses.iter().filter(|r| juste(r)).count() as u32;
+    let (Some(strict), Some(flexible)) = (
+        qualite::score(compter(|r| r.note.strict), total),
+        qualite::score(compter(|r| r.note.flexible), total),
+    ) else {
+        return Err("Aucune question n'a été posée.".to_owned());
+    };
+    let options = &demande.options;
+    let (cle_experts, natif, totaux) = experts_du(modele);
+    Ok(Some(ResultatQualite {
+        date: suivi.maintenant(),
+        configuration: ConfigurationQualite {
+            modele: modele.decrit.clone(),
+            moteur: moteur_decrit(demande, pret.build_info),
+            reglages: ReglagesQualite {
+                experts_actifs: experts,
+                experts_actifs_fichier: natif,
+                experts_totaux: totaux,
+                cle_experts,
+                n_gpu_layers: options.couches_gpu,
+                n_cpu_moe: options.experts_cpu,
+                contexte: options.contexte,
+                flash_attn: options.flash_attn.clone(),
+                threads: options.threads,
+                cache_prompt: false,
+                emplacements: 1,
+            },
+            protocole: qualite::protocole(mode),
+            questions: total,
+        },
+        strict,
+        flexible,
+        reponses,
+        reflexion,
+    }))
+}
+
+/// Ce que la série vise : le modèle, et les nombres d'experts à mesurer. Tout est vérifié ici, avant le premier
+/// serveur.
+fn preparer(demande: &Demande<'_>) -> Result<(Modele, Vec<Option<u32>>), String> {
     demande.options.verifier()?;
     let fichier = gguf::lire(demande.modele).map_err(|e| e.to_string())?;
     let nom = demande
@@ -354,6 +532,15 @@ pub fn mesurer(demande: &Demande<'_>, suivi: &mut dyn Suivi) -> Result<Serie, St
             );
         }
     };
+    Ok((modele, valeurs))
+}
+
+/// Une valeur après l'autre ; une panne ou une annulation garde ce qui est déjà mesuré.
+fn en_serie<R>(
+    valeurs: Vec<Option<u32>>,
+    suivi: &mut dyn Suivi,
+    mut une: impl FnMut(Option<u32>, &mut dyn Suivi, (f64, f64)) -> Result<Option<R>, String>,
+) -> Serie<R> {
     let mut serie = Serie {
         resultats: Vec::new(),
         erreur: None,
@@ -366,7 +553,7 @@ pub fn mesurer(demande: &Demande<'_>, suivi: &mut dyn Suivi) -> Result<Serie, St
             serie.annulee = true;
             break;
         }
-        match mesurer_une(demande, &modele, experts, suivi, (rang as f64 * pas, pas)) {
+        match une(experts, suivi, (rang as f64 * pas, pas)) {
             Ok(Some(resultat)) => serie.resultats.push(resultat),
             Ok(None) => {
                 serie.annulee = true;
@@ -378,9 +565,54 @@ pub fn mesurer(demande: &Demande<'_>, suivi: &mut dyn Suivi) -> Result<Serie, St
             }
         }
     }
-    Ok(serie)
+    serie
 }
 
+/// Mène la série de vitesses.
+///
+/// # Errors
+/// Réglages hors bornes, modèle illisible, ou valeurs d'experts qui ne conviennent pas à ce modèle.
+pub fn mesurer(demande: &Demande<'_>, suivi: &mut dyn Suivi) -> Result<Serie<Resultat>, String> {
+    let (modele, valeurs) = preparer(demande)?;
+    Ok(en_serie(valeurs, suivi, |experts, suivi, part| {
+        mesurer_une(demande, &modele, experts, suivi, part)
+    }))
+}
+
+/// Mène la série de qualité, sur les mêmes questions pour chaque valeur.
+///
+/// # Errors
+/// Réglages hors bornes, modèle illisible, ou valeurs d'experts qui ne conviennent pas à ce modèle.
+pub fn evaluer(
+    demande: &Demande<'_>,
+    exemples: &[Question],
+    questions: &[Question],
+    mode: Mode,
+    suivi: &mut dyn Suivi,
+) -> Result<Serie<ResultatQualite>, String> {
+    let (modele, valeurs) = preparer(demande)?;
+    if mode == Mode::Chat && !modele.gabarit {
+        return Err("Ce modèle n'a pas de gabarit de chat : évalue-le en complétion brute.".to_owned());
+    }
+    let mut serie = en_serie(valeurs, suivi, |experts, suivi, part| {
+        evaluer_une(
+            demande,
+            &modele,
+            (exemples, questions),
+            mode,
+            experts,
+            suivi,
+            part,
+        )
+    });
+    if serie.resultats.iter().any(|r| r.reflexion) {
+        serie.avertissements.push(
+            "Le modèle a réfléchi malgré la consigne : des réponses ont pu être coupées avant la fin."
+                .to_owned(),
+        );
+    }
+    Ok(serie)
+}
 #[cfg(test)]
 #[allow(clippy::indexing_slicing)]
 mod tests {
@@ -424,7 +656,9 @@ mod tests {
                         match chemin {
                             "/health" => json!({ "status": "ok" }),
                             "/tokenize" => json!({ "tokens": [1, 2, 3] }),
-                            "/completion" => json!({ "timings": {
+                            "/v1/chat/completions" => json!({ "choices": [{ "message": {
+                                "content": "#### 42", "reasoning_content": "" } }] }),
+                            "/completion" => json!({ "content": " 6 x 7 = 42. #### 42", "timings": {
                                 "prompt_n": 512, "prompt_per_second": 900.0,
                                 "predicted_n": generation, "predicted_per_second": 100.0 } }),
                             _ => json!({ "build_info": "b1-abc" }),
@@ -514,6 +748,30 @@ mod tests {
         assert!(cle_sure("qwen3-moe.expert_used_count"));
         assert!(!cle_sure("x=int:1,general.alignment.expert_used_count"));
         assert!(!cle_sure("a b"));
+    }
+
+    #[test]
+    fn chaque_question_est_posee_et_notee() {
+        let client = Client::new(faux_serveur(false, 128), "secret");
+        let question = |reponse: &str| Question {
+            question: "6 x 7 ?".to_owned(),
+            answer: reponse.to_owned(),
+        };
+        let questions = [question("#### 42"), question("#### 43")];
+        let mut s = suivi();
+        let (reponses, reflexion) =
+            interroger(&client, Mode::Brut, &[], &questions, Some(8), &mut s, (0.0, 1.0))
+                .unwrap()
+                .unwrap();
+        assert!(!reflexion);
+        let en_chat = poser(&client, Mode::Chat, &[], "6 x 7 ?").unwrap();
+        assert_eq!(en_chat, ("#### 42".to_owned(), false));
+        assert_eq!(reponses.len(), 2);
+        assert!(reponses[0].note.strict && !reponses[1].note.strict);
+        assert_eq!((reponses[1].numero, s.parts.len()), (2, 2));
+        s.annulee = true;
+        let rendu = interroger(&client, Mode::Chat, &[], &questions, None, &mut s, (0.0, 1.0)).unwrap();
+        assert!(rendu.is_none());
     }
 
     #[test]

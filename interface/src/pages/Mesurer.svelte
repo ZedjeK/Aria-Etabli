@@ -7,9 +7,11 @@
   import { ASavoir, Bouton, Panneau, TacheEnCours, taches } from 'aria-interface';
   import { entier } from '../affichage';
   import Courbe from '../Courbe.svelte';
-  import { lireValeurs, valeursProposees } from '../courbe';
+  import { lireValeurs, type Mesuree } from '../courbe';
+  import MoteurEtExperts from '../MoteurEtExperts.svelte';
   import { modele } from '../modele.svelte';
   import { vitesses } from '../vitesse.svelte';
+  import type { MoteurInstalle } from '../api';
 
   interface Props {
     signaler: (texte: string, erreur?: boolean) => void;
@@ -19,14 +21,11 @@
 
   const resume = $derived(modele.resume);
   const experts = $derived(resume?.experts ?? null);
-  const proposees = $derived(
-    experts?.moe ? valeursProposees(experts.actifs.valeur, experts.totaux.valeur).join(', ') : '',
-  );
   const essais = $derived(Object.values(taches).filter((t) => t.libelle === 'Mesure de vitesse'));
 
-  let choix = $state(0);
-  /** Ce que l'utilisateur a tapé ; vide, les valeurs proposées servent. */
-  let saisie = $state('');
+  let moteur = $state<MoteurInstalle | undefined>(undefined);
+  /** Les nombres d'experts à mesurer ; vide pour un modèle dense. */
+  let valeurs = $state.raw<number[] | null>(null);
   let repetitions = $state(3);
   let generation = $state(128);
   let prompt = $state(512);
@@ -35,7 +34,6 @@
 
   onMount(() => void vitesses.chercherMoteurs());
 
-  const moteur = $derived(vitesses.moteurs?.[choix]);
   /** La série affichée est celle du modèle ouvert. */
   const serie = $derived(vitesses.modele === resume?.fichier.chemin ? vitesses.serie : null);
   const resultats = $derived(serie?.resultats ?? []);
@@ -43,14 +41,17 @@
   const points = (quoi: 'lecture' | 'generation') =>
     resultats.flatMap((r) => {
       const n = r.configuration.reglages.experts_actifs;
-      return n === null ? [] : [{ experts: n, vitesse: r[quoi].moyenne, ecart: r[quoi].ecart_type }];
+      if (n === null) return [];
+      const { moyenne, ecart_type } = r[quoi];
+      return [{ experts: n, valeur: moyenne, bas: moyenne - ecart_type, haut: moyenne + ecart_type }];
     });
   const avertissements = $derived([...new Set([...(serie?.avertissements ?? []), ...resultats.flatMap((r) => r.avertissements)])]);
   const chiffre = (n: number): string => n.toLocaleString('fr-FR', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
 
+  const legende = (p: Mesuree): string => ` experts :  jetons par seconde, ± `;
+
   async function mesurer() {
     if (!resume || !moteur) return;
-    const valeurs = experts?.moe ? lireValeurs(saisie.trim() === '' ? proposees : saisie) : [];
     if (valeurs === null) {
       signaler("Les nombres d'experts sont des entiers séparés par des virgules.", true);
       return;
@@ -83,28 +84,8 @@
     </div>
   {:else}
     <p class="code coupe">{resume.fichier.chemin}</p>
-    {#if vitesses.moteurs !== null && vitesses.moteurs.length === 0}
-      <p class="erreur" role="alert">
-        Aucun moteur llama.cpp dans %USERPROFILE%\.Aria\moteurs : installe-le depuis une autre appli Aria.
-      </p>
-    {/if}
+    <MoteurEtExperts moteurs={vitesses.moteurs} {experts} bind:moteur bind:valeurs />
     <div class="champs">
-      <label>
-        Moteur
-        <select bind:value={choix}>
-          {#each vitesses.moteurs ?? [] as m, i (`${m.nom} ${m.version}`)}
-            <option value={i}>{m.nom} {m.version}</option>
-          {/each}
-        </select>
-      </label>
-      {#if experts?.moe}
-        <label>
-          Experts actifs ({experts.actifs.valeur ?? '?'} sur {experts.totaux.valeur ?? '?'} dans le fichier)
-          <input type="text" bind:value={saisie} placeholder={proposees} />
-        </label>
-      {:else}
-        <p class="discret">Modèle dense : une seule mesure, sans réglage d'experts.</p>
-      {/if}
       <label>
         Répétitions
         <input type="number" min="1" max="100" bind:value={repetitions} />
@@ -148,8 +129,8 @@
   {#if points('generation').length > 1}
     <Panneau titre="Courbes">
       <div class="courbes">
-        <Courbe titre="Génération, jetons par seconde" serie="generation" mesurees={points('generation')} {repere} />
-        <Courbe titre="Lecture du prompt, jetons par seconde" serie="lecture" mesurees={points('lecture')} {repere} />
+        <Courbe titre="Génération, jetons par seconde" serie="generation" mesurees={points('generation')} {repere} {legende} />
+        <Courbe titre="Lecture du prompt, jetons par seconde" serie="lecture" mesurees={points('lecture')} {repere} {legende} />
       </div>
     </Panneau>
   {/if}
@@ -205,8 +186,7 @@
     gap: 4px;
     color: var(--texte-2);
   }
-  input,
-  select {
+  input {
     background: var(--fond);
     border: 1px solid var(--ligne);
     color: var(--texte);
@@ -214,7 +194,6 @@
     padding: 7px 9px;
   }
   input:focus-visible,
-  select:focus-visible,
   summary:focus-visible {
     outline: 2px solid var(--cyan);
   }
