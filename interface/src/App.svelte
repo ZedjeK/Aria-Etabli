@@ -7,6 +7,7 @@
   import { Fenetre, type Famille, type MotifFond } from 'aria-interface';
   import logo from './logo.svg';
   import Accueil from './pages/Accueil.svelte';
+  import Compromis from './pages/Compromis.svelte';
   import Inspecter from './pages/Inspecter.svelte';
   import Mesurer from './pages/Mesurer.svelte';
   import Qualite from './pages/Qualite.svelte';
@@ -19,6 +20,7 @@
         { id: 'inspecter', titre: 'Inspecter' },
         { id: 'mesurer', titre: 'Mesurer' },
         { id: 'qualite', titre: 'Qualité' },
+        { id: 'courbe', titre: 'Courbe' },
       ],
     },
   ];
@@ -51,6 +53,8 @@
       <Mesurer signaler={outils.signaler} />
     {:else if page === 'qualite'}
       <Qualite signaler={outils.signaler} />
+    {:else if page === 'courbe'}
+      <Compromis signaler={outils.signaler} />
     {/if}
   {/snippet}
 </Fenetre>

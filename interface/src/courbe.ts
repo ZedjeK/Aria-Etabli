@@ -80,3 +80,54 @@ export function valeursProposees(natif: number | null, totaux: number | null): n
   const brutes = [natif / 4, natif / 2, natif, natif * 1.5, natif * 2].map((v) => Math.round(v));
   return [...new Set(brutes.filter((v) => v >= 1 && v <= totaux))].sort((a, b) => a - b);
 }
+
+/** Un point d'un nuage : une position et les bornes de son incertitude sur chaque axe. */
+export interface Couple {
+  experts: number;
+  x: number;
+  xBas: number;
+  xHaut: number;
+  y: number;
+  yBas: number;
+  yHaut: number;
+}
+
+export interface Nuage {
+  points: (Couple & { px: number; py: number; pxBas: number; pxHaut: number; pyBas: number; pyHaut: number })[];
+  /** Relie les points dans l'ordre des experts : le chemin parcouru en les faisant varier. */
+  ligne: string;
+  graduationsX: { valeur: number; x: number }[];
+  graduationsY: { valeur: number; y: number }[];
+}
+
+/**
+ * Place des couples (vitesse, justesse en %). L'ordonnée va de 0 à 100 ; l'abscisse encadre les vitesses mesurées,
+ * sans partir de zéro : c'est une position, pas une grandeur comparée à rien.
+ */
+export function nuage(couples: readonly Couple[]): Nuage {
+  const { largeur, hauteur, gauche, droite, haut, bas } = DESSIN;
+  const tries = [...couples].sort((a, b) => a.experts - b.experts);
+  const minimum = tries.length ? Math.min(...tries.map((c) => c.xBas)) : 0;
+  const maximum = tries.length ? Math.max(...tries.map((c) => c.xHaut)) : 1;
+  const pas = pasRond(maximum - minimum || maximum || 1);
+  const debut = Math.max(0, Math.floor(minimum / pas) * pas - (minimum === maximum ? pas : 0));
+  const fin = Math.max(debut + pas, Math.ceil(maximum / pas) * pas);
+  const px = (v: number): number => gauche + 12 + ((largeur - gauche - droite - 24) * (v - debut)) / (fin - debut);
+  const py = (v: number): number => hauteur - bas - ((hauteur - bas - haut) * v) / 100;
+  const points = tries.map((c) => ({
+    ...c,
+    px: px(c.x),
+    py: py(c.y),
+    pxBas: px(Math.max(debut, c.xBas)),
+    pxHaut: px(Math.min(fin, c.xHaut)),
+    pyBas: py(c.yBas),
+    pyHaut: py(c.yHaut),
+  }));
+  const graduationsX = Array.from({ length: Math.round((fin - debut) / pas) + 1 }, (_, i) => ({
+    valeur: debut + i * pas,
+    x: px(debut + i * pas),
+  }));
+  const graduationsY = [0, 25, 50, 75, 100].map((valeur) => ({ valeur, y: py(valeur) }));
+  const ligne = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.px.toFixed(1)} ${p.py.toFixed(1)}`).join(' ');
+  return { points, ligne, graduationsX, graduationsY };
+}

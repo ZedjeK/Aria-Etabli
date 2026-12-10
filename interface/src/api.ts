@@ -208,3 +208,37 @@ export const mesurerQualite = (
     version: moteur.version,
     epreuve: { valeurs, questions, mode },
   });
+
+/** Un point d'une courbe : la génération en jetons par seconde, les réponses justes en %. */
+export interface PointCompromis {
+  experts: number;
+  vitesse: number;
+  vitesse_bas: number;
+  vitesse_haut: number;
+  justesse: number;
+  justesse_bas: number;
+  justesse_haut: number;
+}
+
+/** Une courbe qualité contre vitesse tirée des séries gardées, avec la recette qui la rejoue. */
+export interface Compromis {
+  /** Date de la série de qualité. */
+  date: string;
+  date_vitesse: string;
+  modele: { fichier: string; taille_octets: number; parametres: number };
+  moteur: { nom: string; version: string; build_info: string | null; carte_graphique: string | null };
+  points: PointCompromis[];
+  /** Les nombres d'experts, dans l'ordre mesuré. */
+  valeurs: number[];
+  vitesse: {
+    repetitions: number;
+    prompt: number;
+    generation: number;
+    couches_gpu: number | null;
+    experts_cpu: number | null;
+  };
+  qualite: { questions: number; mode: Mode };
+}
+
+/** Les courbes que les séries gardées permettent de tracer, la plus récente d'abord. */
+export const listerCourbes = (): Promise<Compromis[]> => invoke<Compromis[]>('lister_courbes');

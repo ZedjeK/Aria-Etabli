@@ -27,6 +27,8 @@ La page « Qualité » dit ce que vaut le modèle ainsi réglé : il répond aux
 chaque nombre d'experts, en conversation (avec son gabarit de chat) ou en complétion brute, et la part de réponses justes
 s'affiche avec son intervalle à 95 %.
 
+La page « Courbe » met les deux en regard : elle mesure la vitesse puis la qualité sur les mêmes nombres d'experts, trace
+un point par nombre, et rejoue une courbe gardée avec exactement la même recette.
 ## Avant de commencer
 
 Windows 11, ou Windows 10 22H2, en 64 bits. L'appli ne demande rien d'autre à installer : WebView2, le moteur
@@ -97,7 +99,8 @@ Paramètres.
    « Annuler » arrête la série.
 5. Ouvre « Qualité ». La première fois, télécharge le jeu (deux fichiers, environ 5 Mo). Choisis les nombres d'experts
    et le nombre de questions, puis « Évaluer ».
-
+6. Ouvre « Courbe » et « Tracer la courbe » : vitesse et qualité d'un seul geste. « Rejouer à l'identique » reprend la
+   recette d'une courbe gardée.
 ## Où sont tes données
 
 Tout est dans `%USERPROFILE%\.Aria-Etabli` :
@@ -166,9 +169,14 @@ Pour signaler une faille : voir [SECURITY.md](SECURITY.md).
   Ces scores ne se comparent pas aux scores publiés.
 - La façon de questionner change beaucoup le résultat : un modèle conçu pour la conversation réussit nettement moins
   bien en « complétion brute ». Compare des réglages entre eux avec la même façon, et garde « Conversation » pour savoir
-  ce que le modèle vaut à l'usage.- Un réglage n'est pas enregistré : il ne vaut que le temps de la mesure.- Une vitesse dépend de ce qui occupe la carte à cet instant : compare des séries faites dans les mêmes conditions.
+  ce que le modèle vaut à l'usage.
+- Un réglage n'est pas enregistré dans le modèle : il ne vaut que le temps de la mesure.
+- Une courbe n'associe qu'une vitesse et une qualité du même modèle, mesurées avec le même moteur sur la même machine.
+  Rejouée, elle reprend la même recette ; les vitesses varient un peu d'une fois sur l'autre.
+- Une vitesse dépend de ce qui occupe la carte à cet instant : compare des séries faites dans les mêmes conditions.
 - La mesure lance l'exécutable du dossier commun, que tout programme de ton compte peut modifier ; et un fichier de
-  modèle piégé pourrait viser une faille de llama.cpp. N'ouvre que des modèles dont tu connais l'origine.- Format GGUF (versions 2 et 3) seulement ; les fichiers gros-boutistes (« big-endian ») ne sont pas lus.
+  modèle piégé pourrait viser une faille de llama.cpp. N'ouvre que des modèles dont tu connais l'origine.
+- Format GGUF (versions 2 et 3) seulement ; les fichiers gros-boutistes (« big-endian ») ne sont pas lus.
 - Un type de quantification inconnu de l'appli s'affiche « inconnu(N) » ; sa taille est alors déduite, pas calculée.
 - Aucune version publiée : rien à télécharger pour l'instant.
 - L'exe n'est pas signé : Windows (SmartScreen) peut avertir au premier lancement.

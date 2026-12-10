@@ -7,6 +7,7 @@
 
 mod carte;
 mod commandes;
+mod courbes;
 mod evaluer;
 mod mesurer;
 mod processus;
@@ -50,7 +51,8 @@ fn main() {
                 mesurer::mesurer_vitesse,
                 evaluer::etat_jeu,
                 evaluer::telecharger_jeu,
-                evaluer::mesurer_qualite
+                evaluer::mesurer_qualite,
+                courbes::lister_courbes
             ],
         )
         .menu_icone(MENU_ICONE)
