@@ -5,6 +5,11 @@ sont dans `docs/releases/`.
 
 ## Non publié
 
+### Corrigé
+
+- Page « Inspecter » : un modèle découpé en plusieurs fichiers est signalé, sur tous les onglets. Les totaux affichés
+  ne comptent que le fichier ouvert (#28).
+
 ## 0.1.0
 
 ### Ajouté

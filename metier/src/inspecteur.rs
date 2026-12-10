@@ -303,10 +303,38 @@ fn blocs(tenseurs: &[Tenseur]) -> Blocs {
     }
 }
 
+/// Un modèle découpé (`split.count` > 1) : seul le fichier ouvert est lu, ses totaux ne sont pas ceux du modèle.
+/// llama.cpp met les métadonnées dans la première partie ; les suivantes n'ont que leurs tenseurs.
+fn decoupage(fichier: &Fichier) -> Option<String> {
+    let entier = |cle: &str| fichier.valeur(cle).and_then(Valeur::entier);
+    let parties = entier("split.count").filter(|&n| n > 1)?;
+    // `split.no` compte à partir de zéro.
+    let numero = entier("split.no").filter(|n| (0..parties).contains(n));
+    let partie = numero.map_or_else(String::new, |n| format!(" (la partie {})", n + 1));
+    let decrits = fichier.tenseurs.len();
+    let tenseurs = entier("split.tensors.count")
+        .filter(|&total| usize::try_from(total).is_ok_and(|total| total >= decrits))
+        .map_or_else(String::new, |total| {
+            format!(" Il décrit {decrits} tenseurs sur {total}.")
+        });
+    let renvoi = if numero.is_some_and(|n| n > 0) {
+        " L'architecture, les experts et le template sont dans la première partie : ouvre-la pour les voir."
+    } else {
+        ""
+    };
+    Some(format!(
+        "Modèle découpé en {parties} fichiers : seul celui que tu as ouvert{partie} est lu. Les paramètres, le poids, \
+         les types de tenseurs et les blocs ne comptent que lui, pas le modèle entier.{tenseurs}{renvoi}"
+    ))
+}
+
 /// La synthèse d'un fichier lu. `chemin` est repris tel quel dans le résultat.
 #[must_use]
 pub fn resumer(fichier: Fichier, chemin: &str, avec_tenseurs: bool) -> Resume {
-    let mut avertissements = Vec::new();
+    let decoupe = decoupage(&fichier);
+    let est_decoupe = decoupe.is_some();
+    // En tête : il change la lecture de tout ce qui suit.
+    let mut avertissements: Vec<String> = decoupe.into_iter().collect();
 
     let architecture = fichier
         .valeur("general.architecture")
@@ -393,7 +421,8 @@ pub fn resumer(fichier: Fichier, chemin: &str, avec_tenseurs: bool) -> Resume {
     }
 
     let blocs = blocs(&fichier.tenseurs);
-    if let (Some(annonces), Some(cle)) = (archi.blocs.valeur, archi.blocs.cle.as_ref()) {
+    // Dans une partie d'un modèle découpé, des blocs manquent forcément : c'est déjà dit.
+    if !est_decoupe && let (Some(annonces), Some(cle)) = (archi.blocs.valeur, archi.blocs.cle.as_ref()) {
         let decrits = blocs.nombre_dans_les_tenseurs;
         if decrits > 0 && usize::try_from(annonces) != Ok(decrits) {
             avertissements.push(format!(
@@ -617,6 +646,68 @@ mod tests {
         assert_eq!(valeur["metadonnees"]["tokenizer.chat_template"], GABARIT);
         assert_eq!(valeur["metadonnees"]["tokenizer.ggml.tokens"]["nombre"], 10);
         assert!(valeur.get("liste_tenseurs").is_none());
+    }
+
+    /// Une partie d'un modèle découpé, avec les clés `split.*` telles que llama.cpp les écrit.
+    fn partie(numero: u16, parties: u16, total: i32, entete: &[Cle<'_>]) -> Vec<u8> {
+        let mut cles = entete.to_vec();
+        cles.extend([
+            ("split.no", U16, numero.to_le_bytes().to_vec()),
+            ("split.count", U16, parties.to_le_bytes().to_vec()),
+            ("split.tensors.count", I32, total.to_le_bytes().to_vec()),
+        ]);
+        gguf(
+            &cles,
+            &[
+                ("blk.0.attn_q.weight", &[2, 2], TENSEUR_F32, 16),
+                ("blk.1.attn_q.weight", &[2, 2], TENSEUR_F32, 16),
+            ],
+        )
+    }
+
+    #[test]
+    fn un_modele_decoupe_dit_que_ses_totaux_sont_ceux_d_un_seul_fichier() {
+        let entete = [
+            cle_texte("general.architecture", "llama"),
+            cle_u32("llama.block_count", 4),
+        ];
+        let r = inspecter("decoupe", &partie(0, 2, 5, &entete), false);
+        // Un seul avertissement : l'écart de blocs vient du découpage, pas d'un bloc en moins.
+        assert_eq!(r.avertissements.len(), 1, "{:?}", r.avertissements);
+        let a = &r.avertissements[0];
+        assert!(
+            a.contains("découpé en 2 fichiers") && a.contains("partie 1"),
+            "{a}"
+        );
+        assert!(a.contains("2 tenseurs sur 5"), "{a}");
+        assert!(!a.contains("première partie"), "{a}");
+        assert_eq!(r.tenseurs.parametres, 8);
+    }
+
+    #[test]
+    fn une_partie_suivante_renvoie_vers_la_premiere() {
+        let r = inspecter("suite", &partie(1, 2, 5, &[]), false);
+        let a = &r.avertissements[0];
+        assert!(a.contains("partie 2") && a.contains("première partie"), "{a}");
+        assert!(r.avertissements[1].contains("general.architecture"));
+    }
+
+    #[test]
+    fn des_numeros_impossibles_ne_sont_pas_repris() {
+        // Partie 8 sur 2, et moins de tenseurs au total que dans ce seul fichier.
+        for (rang, total) in [-5, 1].into_iter().enumerate() {
+            let r = inspecter(&format!("numero{rang}"), &partie(7, 2, total, &[]), false);
+            let a = &r.avertissements[0];
+            assert!(a.contains("découpé en 2 fichiers"), "{a}");
+            assert!(!a.contains("partie 8") && !a.contains("tenseurs sur"), "{a}");
+        }
+    }
+
+    #[test]
+    fn un_modele_en_un_seul_fichier_n_est_pas_dit_decoupe() {
+        let entete = [cle_texte("general.architecture", "llama")];
+        let r = inspecter("entier", &partie(0, 1, 5, &entete), false);
+        assert!(r.avertissements.is_empty(), "{:?}", r.avertissements);
     }
 
     #[test]
