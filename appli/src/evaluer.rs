@@ -120,7 +120,7 @@ pub struct Epreuve {
 pub fn mesurer_qualite(
     app: AppHandle,
     etat: State<'_, Etat>,
-    chemin: PathBuf,
+    chemins: Vec<PathBuf>,
     moteur: String,
     version: String,
     epreuve: Epreuve,
@@ -145,12 +145,12 @@ pub fn mesurer_qualite(
     preparer(
         &app,
         &etat,
-        &chemin,
+        chemins,
         &moteur,
         &version,
         "Évaluation de la qualité",
     )?
-    .mener(&etat, &chemin, "qualite", options, valeurs, |demande, suivi| {
+    .mener(&etat, "qualite", options, valeurs, |demande, suivi| {
         banc::evaluer(demande, &exemples, &posees, mode, suivi)
     })
 }

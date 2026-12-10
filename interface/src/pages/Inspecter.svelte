@@ -25,9 +25,9 @@
   const cles = $derived(resume ? Object.entries(resume.metadonnees) : []);
   const gabarit = $derived(resume ? template(resume) : null);
 
+  // Tout ce qui est déposé va ensemble : les parties d'un modèle découpé, ou un seul modèle.
   function deposer(chemins: string[]) {
-    const [chemin] = chemins;
-    if (chemin !== undefined) void modele.ouvrir(chemin);
+    void modele.ouvrir(chemins);
   }
 </script>
 
@@ -36,8 +36,16 @@
   <p class="sous-titre">Ce qu'un modèle contient, sans le modifier.</p>
 
   <Panneau titre="Modèle" accentue>
-    <p class="discret">Choisis un fichier GGUF, ou dépose-le sur la fenêtre. Il n'est ouvert qu'en lecture.</p>
-    {#if resume}<p class="code chemin">{resume.fichier.chemin}</p>{/if}
+    <p class="discret">
+      Choisis un fichier GGUF, ou dépose-le sur la fenêtre. Pour un modèle découpé, prends toutes ses parties ensemble.
+      Rien n'est ouvert qu'en lecture.
+    </p>
+    {#if resume}
+      <p class="code chemin">{resume.fichier.chemin}</p>
+      {#if resume.fichier.parties.length > 1}
+        <p class="discret">Modèle découpé : {resume.fichier.parties.length} parties réunies.</p>
+      {/if}
+    {/if}
     {#if modele.chargement}<p role="status">Lecture de l'en-tête…</p>{/if}
     {#if modele.erreur}<p class="erreur" role="alert">{modele.erreur}</p>{/if}
     <div class="actions">

@@ -28,6 +28,10 @@ const APERCU: u64 = 8;
 /// Octets au minimum d'une clé et d'une description de tenseur : borne les comptes annoncés par un fichier.
 const OCTETS_MIN_CLE: u64 = 12;
 const OCTETS_MIN_TENSEUR: u64 = 24;
+/// Clés ou tenseurs au plus : dans un fichier, et dans un modèle réuni de ses parties.
+pub(crate) const ENTREES_MAX: usize = 100_000;
+/// Octets de texte gardés au plus : dans un fichier, et pour les noms de tenseurs d'un modèle réuni.
+pub(crate) const TEXTE_GARDE_MAX: usize = 64 * 1024 * 1024;
 
 const TYPE_CHAINE: u32 = 8;
 const TYPE_TABLEAU: u32 = 9;
@@ -46,9 +50,9 @@ struct Limites {
 impl Default for Limites {
     fn default() -> Self {
         Self {
-            entrees: 100_000,
+            entrees: ENTREES_MAX as u64,
             textes_par_tableau: 10_000_000,
-            texte_garde: 64 * 1024 * 1024,
+            texte_garde: TEXTE_GARDE_MAX as u64,
         }
     }
 }
@@ -84,7 +88,7 @@ fn format<T>(message: impl Into<String>) -> Result<T, Erreur> {
 }
 
 /// Un nom venu du fichier, coupé avant d'entrer dans un message ou au journal.
-fn abrege(nom: &str) -> String {
+pub(crate) fn abrege(nom: &str) -> String {
     match nom.char_indices().nth(80) {
         Some((fin, _)) => format!("{}…", &nom[..fin]),
         None => nom.to_owned(),
@@ -263,6 +267,8 @@ pub struct Fichier {
     pub metadonnees: Vec<(String, Valeur)>,
     /// Les tenseurs, dans l'ordre du fichier.
     pub tenseurs: Vec<Tenseur>,
+    /// Nombre de fichiers réunis dans cette lecture : 1, sauf pour un modèle découpé réuni par [`crate::parties`].
+    pub parties: usize,
 }
 
 impl Fichier {
@@ -627,6 +633,7 @@ fn analyser<R: Read + Seek>(source: R, taille: u64, limites: Limites) -> Result<
         debut_donnees,
         metadonnees,
         tenseurs,
+        parties: 1,
     })
 }
 

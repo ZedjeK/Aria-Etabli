@@ -11,13 +11,14 @@ class ModeleOuvert {
   /** Seule la dernière demande compte : une lecture plus lente, demandée avant, ne l'écrase pas. */
   #demande = 0;
 
-  /** Lit un fichier désigné par l'utilisateur. */
-  async ouvrir(chemin: string): Promise<void> {
+  /** Lit les fichiers désignés par l'utilisateur : un modèle, ou toutes les parties d'un modèle découpé. */
+  async ouvrir(chemins: readonly string[]): Promise<void> {
+    if (chemins.length === 0) return;
     const demande = ++this.#demande;
     this.chargement = true;
     this.erreur = null;
     try {
-      const resume = await inspecter(chemin);
+      const resume = await inspecter(chemins);
       if (demande === this.#demande) this.resume = resume;
     } catch (e: unknown) {
       if (demande !== this.#demande) return;
@@ -28,14 +29,15 @@ class ModeleOuvert {
     }
   }
 
-  /** La fenêtre « Ouvrir » de Windows, puis la lecture du fichier choisi. */
+  /** La fenêtre « Ouvrir » de Windows, puis la lecture de ce qui est choisi. */
   async choisir(): Promise<void> {
     try {
-      const [chemin] = await choisirFichiers({
+      const chemins = await choisirFichiers({
         titre: 'Ouvrir un modèle',
         filtres: [{ nom: 'Modèles GGUF', extensions: ['gguf'] }],
+        plusieurs: true,
       });
-      if (chemin !== undefined) await this.ouvrir(chemin);
+      await this.ouvrir(chemins);
     } catch (e: unknown) {
       this.erreur = messageErreur(e);
     }

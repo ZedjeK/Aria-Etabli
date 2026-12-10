@@ -1,5 +1,8 @@
 //! Écrit de petits fichiers GGUF pour les tests, octet par octet, sans passer par le lecteur qu'on teste.
 
+use std::fs;
+use std::path::PathBuf;
+
 pub const U8: u32 = 0;
 pub const I8: u32 = 1;
 pub const U16: u32 = 2;
@@ -79,4 +82,47 @@ pub fn ecrire(cles: &[Cle<'_>], tenseurs: &[Poids<'_>], version: u32, alignement
 /// Un fichier ordinaire : version 3, alignement 32.
 pub fn gguf(cles: &[Cle<'_>], tenseurs: &[Poids<'_>]) -> Vec<u8> {
     ecrire(cles, tenseurs, 3, 32)
+}
+
+/// Un dossier temporaire propre au test, retiré à la fin.
+pub struct Dossier(PathBuf);
+
+impl Dossier {
+    pub fn nouveau(nom: &str) -> Self {
+        let chemin = std::env::temp_dir().join(format!("etabli-parties-{}-{nom}", std::process::id()));
+        fs::create_dir_all(&chemin).unwrap();
+        Self(chemin)
+    }
+
+    pub fn poser(&self, nom: &str, contenu: &[u8]) -> PathBuf {
+        let chemin = self.0.join(nom);
+        fs::create_dir_all(chemin.parent().unwrap()).unwrap();
+        fs::write(&chemin, contenu).unwrap();
+        chemin
+    }
+}
+
+impl Drop for Dossier {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+/// La partie `no` (à partir de zéro) d'un modèle en `parties` fichiers, avec un tenseur de quatre paramètres. La
+/// première porte l'architecture.
+pub fn partie_gguf(no: u16, parties: u16, total: i32, tenseur: &str) -> Vec<u8> {
+    let mut cles = vec![
+        ("split.no", U16, no.to_le_bytes().to_vec()),
+        ("split.count", U16, parties.to_le_bytes().to_vec()),
+        ("split.tensors.count", I32, total.to_le_bytes().to_vec()),
+    ];
+    if no == 0 {
+        cles.push(cle_texte("general.architecture", "llama"));
+    }
+    gguf(&cles, &[(tenseur, &[2, 2], TENSEUR_F32, 16)])
+}
+
+/// Le nom que llama.cpp donne à une partie.
+pub fn nom_de_partie(prefixe: &str, no: u16, parties: u16) -> String {
+    format!("{prefixe}-{:05}-of-{parties:05}.gguf", no + 1)
 }

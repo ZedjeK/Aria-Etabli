@@ -31,7 +31,10 @@ pub struct Resume {
 
 #[derive(Debug, Serialize)]
 pub struct InfosFichier {
+    /// Le fichier ouvert ; pour un modèle découpé réuni, sa première partie.
     pub chemin: String,
+    /// Tous les fichiers lus, la première partie d'abord ; un seul hors modèle découpé réuni.
+    pub parties: Vec<String>,
     pub taille_octets: u64,
     pub version_gguf: u32,
     pub alignement: u64,
@@ -303,11 +306,20 @@ fn blocs(tenseurs: &[Tenseur]) -> Blocs {
     }
 }
 
-/// Un modèle découpé (`split.count` > 1) : seul le fichier ouvert est lu, ses totaux ne sont pas ceux du modèle.
+/// Le nombre de parties annoncé, quand seul un fichier d'un modèle découpé a été lu : rien sinon, ni quand toutes les
+/// parties ont été réunies par [`crate::parties`].
+pub(crate) fn partie_isolee(fichier: &Fichier) -> Option<i64> {
+    fichier
+        .valeur("split.count")
+        .and_then(Valeur::entier)
+        .filter(|&n| n > 1 && fichier.parties == 1)
+}
+
+/// Une partie isolée d'un modèle découpé (`split.count` > 1) : ses totaux ne sont pas ceux du modèle.
 /// llama.cpp met les métadonnées dans la première partie ; les suivantes n'ont que leurs tenseurs.
 fn decoupage(fichier: &Fichier) -> Option<String> {
+    let parties = partie_isolee(fichier)?;
     let entier = |cle: &str| fichier.valeur(cle).and_then(Valeur::entier);
-    let parties = entier("split.count").filter(|&n| n > 1)?;
     // `split.no` compte à partir de zéro.
     let numero = entier("split.no").filter(|n| (0..parties).contains(n));
     let partie = numero.map_or_else(String::new, |n| format!(" (la partie {})", n + 1));
@@ -324,7 +336,8 @@ fn decoupage(fichier: &Fichier) -> Option<String> {
     };
     Some(format!(
         "Modèle découpé en {parties} fichiers : seul celui que tu as ouvert{partie} est lu. Les paramètres, le poids, \
-         les types de tenseurs et les blocs ne comptent que lui, pas le modèle entier.{tenseurs}{renvoi}"
+         les types de tenseurs et les blocs ne comptent que lui, pas le modèle entier.{tenseurs} Pour les totaux du modèle \
+         entier, sélectionne ou dépose toutes ses parties ensemble.{renvoi}"
     ))
 }
 
@@ -462,6 +475,7 @@ pub fn resumer(fichier: Fichier, chemin: &str, avec_tenseurs: bool) -> Resume {
     Resume {
         fichier: InfosFichier {
             chemin: chemin.to_owned(),
+            parties: vec![chemin.to_owned()],
             taille_octets: fichier.taille,
             version_gguf: fichier.version,
             alignement: fichier.alignement,
@@ -648,6 +662,21 @@ mod tests {
         assert!(valeur.get("liste_tenseurs").is_none());
     }
 
+    #[test]
+    fn un_modele_reuni_de_ses_parties_n_a_plus_d_avertissement() {
+        let entete = [
+            cle_texte("general.architecture", "llama"),
+            cle_u32("llama.block_count", 2),
+        ];
+        let chemin = std::env::temp_dir().join(format!("etabli-{}-reuni.gguf", std::process::id()));
+        fs::write(&chemin, partie(0, 2, 2, &entete)).unwrap();
+        let mut fichier = lire(&chemin).unwrap();
+        fs::remove_file(&chemin).unwrap();
+        fichier.parties = 2;
+        let r = resumer(fichier, "essai.gguf", false);
+        assert!(r.avertissements.is_empty(), "{:?}", r.avertissements);
+    }
+
     /// Une partie d'un modèle découpé, avec les clés `split.*` telles que llama.cpp les écrit.
     fn partie(numero: u16, parties: u16, total: i32, entete: &[Cle<'_>]) -> Vec<u8> {
         let mut cles = entete.to_vec();
@@ -680,6 +709,7 @@ mod tests {
             "{a}"
         );
         assert!(a.contains("2 tenseurs sur 5"), "{a}");
+        assert!(a.contains("toutes ses parties"), "{a}");
         assert!(!a.contains("première partie"), "{a}");
         assert_eq!(r.tenseurs.parametres, 8);
     }
