@@ -39,8 +39,7 @@ et une carte graphique NVIDIA si tu veux des chiffres de carte graphique.
 
 ## Installation
 
-⚠️ Aucune version n'est publiée pour l'instant : pour essayer l'appli, voir « Compiler soi-même ». Les étapes
-ci-dessous vaudront à partir de la première version.
+⚠️ Tant que la page des versions de ce dépôt est vide, voir « Compiler soi-même ».
 
 1. Télécharge `Aria-Etabli-<version>.zip` depuis la page des versions.
 2. Décompresse d'abord le zip en entier : clic droit, « Extraire tout ».
@@ -178,7 +177,6 @@ Pour signaler une faille : voir [SECURITY.md](SECURITY.md).
   modèle piégé pourrait viser une faille de llama.cpp. N'ouvre que des modèles dont tu connais l'origine.
 - Format GGUF (versions 2 et 3) seulement ; les fichiers gros-boutistes (« big-endian ») ne sont pas lus.
 - Un type de quantification inconnu de l'appli s'affiche « inconnu(N) » ; sa taille est alors déduite, pas calculée.
-- Aucune version publiée : rien à télécharger pour l'instant.
 - L'exe n'est pas signé : Windows (SmartScreen) peut avertir au premier lancement.
 - Windows sur ARM : par émulation, sans garantie.
 - Mises à jour : l'empreinte SHA-256 vérifie que le téléchargement est intact, pas d'où il vient. La provenance repose

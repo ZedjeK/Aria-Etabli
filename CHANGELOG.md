@@ -5,6 +5,8 @@ sont dans `docs/releases/`.
 
 ## Non publié
 
+## 0.1.0
+
 ### Ajouté
 
 - Aria Etabli repart sur le socle commun des applis Aria (Rust, Tauri, Svelte) : une fenêtre, l'installation dans ton
