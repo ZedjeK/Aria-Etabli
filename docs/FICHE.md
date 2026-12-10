@@ -22,8 +22,8 @@ jour quand l'appli change.
 | Données reprises d'une ancienne version | aucune : la version en Python n'a jamais été publiée |
 | Connexions sortantes | `api.github.com` pour chercher une nouvelle version (case des Paramètres), puis `github.com` et son hôte de téléchargement pour le zip, sur ton clic ; `raw.githubusercontent.com` pour le jeu GSM8K, sur ton clic, à un commit figé. Pendant une mesure, `127.0.0.1` vers le serveur lancé par l'appli. Aucune autre |
 | Composants tiers embarqués | polices Space Grotesk et IBM Plex Mono, bibliothèque standard de Rust, crates (dont Tauri), paquets npm (`@tauri-apps/api`, Svelte) : détail dans `LICENCES-TIERS.txt` |
-| Réussite de la v0.1 | Qwen3.6-35B-A3B s'ouvre et montre architecture, experts et template ; la vitesse est mesurée pour au moins 5 nombres d'experts actifs ; la courbe qualité contre vitesse se rejoue avec sa configuration complète |
-| Prochaine version : objectif | publier la v0.1 : critère de réussite vérifié sur Qwen3.6-35B-A3B, puis recette |
+| Réussite de la v0.1 | Qwen4-35B-A3B s'ouvre et montre architecture, experts et template ; la vitesse est mesurée pour au moins 5 nombres d'experts actifs ; la courbe qualité contre vitesse se rejoue avec sa configuration complète |
+| Prochaine version : objectif | publier la v0.1 : critère de réussite vérifié sur Qwen4-35B-A3B, puis recette |
 | Non-objectifs | pas de réentraînement, de quantification, de conversion ni de modification des poids ; jamais d'écriture dans un modèle d'origine ; aucune télémétrie |
 | Plateformes | Windows 11 et Windows 10 22H2, 64 bits |
 | Budget | exe : 10 Mo au plus ; mémoire au repos, WebView2 compris : 200 Mo au plus ; ouverture : 3 s au plus. Relevés au socle seul (décembre 2026, un PC, un lancement) : 5,5 Mo, 93 Mo, 0,6 s |
