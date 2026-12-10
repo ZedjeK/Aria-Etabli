@@ -177,6 +177,9 @@ Pour signaler une faille : voir [SECURITY.md](SECURITY.md).
   modèle piégé pourrait viser une faille de llama.cpp. N'ouvre que des modèles dont tu connais l'origine.
 - Format GGUF (versions 2 et 3) seulement ; les fichiers gros-boutistes (« big-endian ») ne sont pas lus.
 - Un type de quantification inconnu de l'appli s'affiche « inconnu(N) » ; sa taille est alors déduite, pas calculée.
+- Un modèle découpé en plusieurs fichiers (`…-00001-of-00002.gguf`) n'est inspecté que sur le fichier ouvert : ses
+  paramètres, son poids, ses types de tenseurs et ses blocs ne comptent pas les autres parties, et « Inspecter » le
+  signale. La mesure, elle, charge tout le modèle quand tu ouvres sa première partie.
 - L'exe n'est pas signé : Windows (SmartScreen) peut avertir au premier lancement.
 - Windows sur ARM : par émulation, sans garantie.
 - Mises à jour : l'empreinte SHA-256 vérifie que le téléchargement est intact, pas d'où il vient. La provenance repose

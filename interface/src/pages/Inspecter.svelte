@@ -53,16 +53,18 @@
     </div>
     <ASavoir>{commentaires[onglet]}</ASavoir>
 
+    <!-- Sur tous les onglets : un avertissement porte aussi sur les tenseurs (modèle découpé, type inconnu). -->
+    {#if resume.avertissements.length > 0}
+      <Panneau titre="À noter">
+        <ul>
+          {#each resume.avertissements as avertissement (avertissement)}
+            <li>{avertissement}</li>
+          {/each}
+        </ul>
+      </Panneau>
+    {/if}
+
     {#if onglet === 'resume'}
-      {#if resume.avertissements.length > 0}
-        <Panneau titre="À noter">
-          <ul>
-            {#each resume.avertissements as avertissement (avertissement)}
-              <li>{avertissement}</li>
-            {/each}
-          </ul>
-        </Panneau>
-      {/if}
       <Panneau titre="Fiche du modèle">
         <table>
           <tbody>
