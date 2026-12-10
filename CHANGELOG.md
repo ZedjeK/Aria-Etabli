@@ -23,6 +23,9 @@ sont dans `docs/releases/`.
 - Pages « Mesurer » et « Courbe » : quand les répétitions d'une mesure de vitesse s'écartent de plus d'un quart, la
   moyenne est signalée comme non fiable, avec la plus lente et la plus rapide, y compris sur les courbes déjà gardées
   (#31).
+- Page « Mesurer » : le survol d'un point des courbes redonne le nombre d'experts, la vitesse et son écart (#33).
+- Courbes : l'étiquette d'un point au sommet n'est plus coupée. Page « Inspecter » : le titre et le sous-titre
+  respirent comme sur les autres pages (#35).
 
 ## 0.1.0
 

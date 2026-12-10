@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DESSIN, courbe, lireValeurs, nuage, pasRond, valeursProposees } from './courbe';
+import { DESSIN, courbe, legendeVitesse, lireValeurs, nuage, pasRond, valeursProposees } from './courbe';
 
 describe('la courbe', () => {
   const trois = courbe([
@@ -89,8 +89,29 @@ describe('le nuage qualité contre vitesse', () => {
     expect(n.graduationsY.map((g) => g.valeur)).toEqual([0, 25, 50, 75, 100]);
   });
 
+  it('garde entière l’étiquette d’un point à 100 %', () => {
+    const [haut, milieu] = nuage([couple(4, 80, 100), couple(8, 90, 50)]).points;
+    if (!haut || !milieu) throw new Error('deux points attendus');
+    expect(haut.pyEtiquette).toBeGreaterThanOrEqual(10);
+    expect(milieu.pyEtiquette).toBe(milieu.py - 8);
+  });
+
   it('supporte un seul point ou aucun', () => {
     expect(nuage([couple(8, 100, 50)]).points[0]?.px).toBeGreaterThan(DESSIN.gauche);
     expect(nuage([]).points).toHaveLength(0);
+  });
+});
+
+describe('les courbes de vitesse', () => {
+  const mesuree = { experts: 8, valeur: 55.3, bas: 52.5, haut: 58.1 };
+
+  it('disent au survol les experts, la vitesse et son écart', () => {
+    expect(legendeVitesse(mesuree)).toBe('8 experts : 55,3 jetons par seconde, ± 2,8');
+    expect(legendeVitesse({ ...mesuree, experts: 1 })).toMatch(/^1 expert :/);
+  });
+
+  it('gardent entière l’étiquette d’un point au sommet', () => {
+    const [point] = courbe([{ experts: 8, valeur: 100, bas: 100, haut: 100 }]).points;
+    expect(point?.yEtiquette).toBeGreaterThanOrEqual(10);
   });
 });
