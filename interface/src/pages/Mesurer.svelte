@@ -7,7 +7,7 @@
   import { ASavoir, Bouton, Panneau, TacheEnCours, taches } from 'aria-interface';
   import { entier } from '../affichage';
   import Courbe from '../Courbe.svelte';
-  import { lireValeurs, type Mesuree } from '../courbe';
+  import { legendeVitesse, lireValeurs } from '../courbe';
   import MoteurEtExperts from '../MoteurEtExperts.svelte';
   import { modele } from '../modele.svelte';
   import { vitesses } from '../vitesse.svelte';
@@ -47,8 +47,6 @@
     });
   const avertissements = $derived([...new Set([...(serie?.avertissements ?? []), ...resultats.flatMap((r) => r.avertissements)])]);
   const chiffre = (n: number): string => n.toLocaleString('fr-FR', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
-
-  const legende = (p: Mesuree): string => ` experts :  jetons par seconde, ± `;
 
   async function mesurer() {
     if (!resume || !moteur) return;
@@ -129,8 +127,8 @@
   {#if points('generation').length > 1}
     <Panneau titre="Courbes">
       <div class="courbes">
-        <Courbe titre="Génération, jetons par seconde" serie="generation" mesurees={points('generation')} {repere} {legende} />
-        <Courbe titre="Lecture du prompt, jetons par seconde" serie="lecture" mesurees={points('lecture')} {repere} {legende} />
+        <Courbe titre="Génération, jetons par seconde" serie="generation" mesurees={points('generation')} {repere} legende={legendeVitesse} />
+        <Courbe titre="Lecture du prompt, jetons par seconde" serie="lecture" mesurees={points('lecture')} {repere} legende={legendeVitesse} />
       </div>
     </Panneau>
   {/if}

@@ -36,7 +36,7 @@
         <line class="ecart" x1={p.x} x2={p.x} y1={p.yHaut} y2={p.yBas} />
         <circle class="marque" cx={p.x} cy={p.y} r="4.5" />
         <circle class="cible" cx={p.x} cy={p.y} r="14" />
-        {#if p.etiquette}<text class="valeur" x={p.x} y={p.y - 11}>{chiffre(p.valeur)}</text>{/if}
+        {#if p.etiquette}<text class="valeur" x={p.x} y={p.yEtiquette}>{chiffre(p.valeur)}</text>{/if}
       </g>
       <text class="axe milieu" x={p.x} y={hauteur - bas + 16}>{p.experts}</text>
     {/each}

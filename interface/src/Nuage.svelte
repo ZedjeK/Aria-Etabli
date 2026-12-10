@@ -38,7 +38,7 @@
         <line class="ecart" x1={p.pxBas} x2={p.pxHaut} y1={p.py} y2={p.py} />
         <circle class="marque" cx={p.px} cy={p.py} r="4.5" />
         <circle class="cible" cx={p.px} cy={p.py} r="14" />
-        <text class="valeur" x={p.px + 7} y={p.py - 8}>{p.experts}</text>
+        <text class="valeur" x={p.px + 7} y={p.pyEtiquette}>{p.experts}</text>
       </g>
     {/each}
   </svg>

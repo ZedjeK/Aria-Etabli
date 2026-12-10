@@ -3,6 +3,9 @@
 /** Taille du dessin, en unités du `viewBox`, et ses marges (place des graduations). */
 export const DESSIN = { largeur: 420, hauteur: 230, gauche: 46, droite: 16, haut: 14, bas: 34 } as const;
 
+/** La ligne de base la plus haute d'une étiquette : au-dessus, le texte de 11 unités sort du dessin. */
+const ETIQUETTE_MIN = 10;
+
 /** Un point à tracer : un nombre d'experts, la valeur mesurée et les bornes de son incertitude. */
 export interface Mesuree {
   experts: number;
@@ -17,6 +20,7 @@ export interface Place extends Mesuree {
   y: number;
   yHaut: number;
   yBas: number;
+  yEtiquette: number;
   /** Sa valeur s'écrit à côté du point : le premier, le dernier et le repère, pour ne rien chevaucher. */
   etiquette: boolean;
 }
@@ -58,6 +62,7 @@ export function courbe(mesurees: readonly Mesuree[], repere: number | null = nul
     y: y(m.valeur),
     yHaut: y(m.haut),
     yBas: y(Math.max(0, m.bas)),
+    yEtiquette: Math.max(ETIQUETTE_MIN, y(m.valeur) - 11),
   }));
   const graduations = Array.from({ length: Math.round(sommet / pas) + 1 }, (_, i) => ({
     valeur: i * pas,
@@ -65,6 +70,13 @@ export function courbe(mesurees: readonly Mesuree[], repere: number | null = nul
   }));
   const ligne = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
   return { points, ligne, graduations };
+}
+
+/** Ce que dit, au survol, un point d'une courbe de vitesse : l'écart est celui de la barre. */
+export function legendeVitesse(p: Mesuree): string {
+  const chiffre = (n: number): string => n.toLocaleString('fr-FR', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+  const experts = p.experts === 1 ? 'expert' : 'experts';
+  return `${p.experts} ${experts} : ${chiffre(p.valeur)} jetons par seconde, ± ${chiffre(p.haut - p.valeur)}`;
 }
 
 /** « 2, 4 8;16 » devient [2, 4, 8, 16] ; `null` si un morceau n'est pas un entier positif. */
@@ -93,7 +105,7 @@ export interface Couple {
 }
 
 export interface Nuage {
-  points: (Couple & { px: number; py: number; pxBas: number; pxHaut: number; pyBas: number; pyHaut: number })[];
+  points: (Couple & { px: number; py: number; pxBas: number; pxHaut: number; pyBas: number; pyHaut: number; pyEtiquette: number })[];
   /** Relie les points dans l'ordre des experts : le chemin parcouru en les faisant varier. */
   ligne: string;
   graduationsX: { valeur: number; x: number }[];
@@ -122,6 +134,7 @@ export function nuage(couples: readonly Couple[]): Nuage {
     pxHaut: px(Math.min(fin, c.xHaut)),
     pyBas: py(c.yBas),
     pyHaut: py(c.yHaut),
+    pyEtiquette: Math.max(ETIQUETTE_MIN, py(c.y) - 8),
   }));
   const graduationsX = Array.from({ length: Math.round((fin - debut) / pas) + 1 }, (_, i) => ({
     valeur: debut + i * pas,
