@@ -7,6 +7,7 @@
 use serde::Serialize;
 use serde_json::Value;
 
+use crate::mesure::Vitesse;
 use crate::qualite::Mode;
 
 /// Ce qui identifie le modèle mesuré, sans le relire en entier.
@@ -50,6 +51,8 @@ struct Valeur {
     valeur: f64,
     bas: f64,
     haut: f64,
+    /// Répétitions la plus lente et la plus rapide d'une vitesse, quand elles divergent.
+    etendue: Option<(f64, f64)>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -84,6 +87,13 @@ fn reel(v: &Value, chemin: &str) -> Option<f64> {
     v.pointer(chemin)
         .and_then(Value::as_f64)
         .filter(|n| n.is_finite())
+}
+
+/// L'étendue des répétitions d'une génération, si elle rend sa moyenne douteuse. Les séries gardées par la 0.1.0 ont
+/// leurs répétitions : elles sont signalées comme les nouvelles.
+fn etendue(resultat: &Value) -> Option<(f64, f64)> {
+    let echantillons = resultat.pointer("/generation/echantillons")?.as_array()?;
+    Vitesse::de(echantillons.iter().filter_map(Value::as_f64).collect()).divergence()
 }
 
 /// Lit une série gardée. `None` si le fichier n'en est pas une, ou s'il n'a rien à tracer (modèle dense).
@@ -122,16 +132,17 @@ pub fn lire_serie(contenu: &str) -> Option<Serie> {
         .iter()
         .filter_map(|r| {
             let experts = court(r, "/configuration/reglages/experts_actifs")?;
-            let (valeur, bas, haut) = match genre {
+            let (valeur, bas, haut, etendue) = match genre {
                 Genre::Qualite(_) => (
                     reel(r, "/strict/proportion")? * 100.0,
                     reel(r, "/strict/wilson_bas")? * 100.0,
                     reel(r, "/strict/wilson_haut")? * 100.0,
+                    None,
                 ),
                 Genre::Vitesse(_) => {
                     let moyenne = reel(r, "/generation/moyenne")?;
                     let ecart = reel(r, "/generation/ecart_type")?;
-                    (moyenne, moyenne - ecart, moyenne + ecart)
+                    (moyenne, moyenne - ecart, moyenne + ecart, etendue(r))
                 }
             };
             Some(Valeur {
@@ -139,6 +150,7 @@ pub fn lire_serie(contenu: &str) -> Option<Serie> {
                 valeur,
                 bas,
                 haut,
+                etendue,
             })
         })
         .collect();
@@ -162,6 +174,8 @@ pub struct Point {
     pub vitesse: f64,
     pub vitesse_bas: f64,
     pub vitesse_haut: f64,
+    /// Répétitions la plus lente et la plus rapide, quand elles divergent trop pour que `vitesse` soit fiable.
+    pub vitesse_etendue: Option<(f64, f64)>,
     /// Réponses justes, en %.
     pub justesse: f64,
     pub justesse_bas: f64,
@@ -201,6 +215,7 @@ fn associer(qualite: &Serie, vitesse: &Serie) -> Option<Courbe> {
                 vitesse: v.valeur,
                 vitesse_bas: v.bas,
                 vitesse_haut: v.haut,
+                vitesse_etendue: v.etendue,
                 justesse: q.valeur,
                 justesse_bas: q.bas,
                 justesse_haut: q.haut,
@@ -294,6 +309,22 @@ mod tests {
         assert!((p.justesse - 50.0).abs() < 1e-9 && (p.justesse_haut - 70.0).abs() < 1e-9);
         assert_eq!((c.vitesse.repetitions, c.qualite.questions), (3, 20));
         assert_eq!(c.qualite.mode, Mode::Chat);
+    }
+
+    #[test]
+    fn une_vitesse_aux_repetitions_effondrees_porte_son_etendue() {
+        let serie = |experts: u32, echantillons: Value| {
+            json!({ "date": "d", "configuration": configuration(experts, "llama-cpp", "m.gguf"),
+                    "generation": { "moyenne": 55.8, "ecart_type": 31.6, "echantillons": echantillons } })
+        };
+        let vitesse = lire_serie(
+            &json!({ "resultats": [serie(8, json!([83.0, 84.0, 82.0])), serie(12, json!([74.7, 73.5, 19.3]))] })
+                .to_string(),
+        )
+        .unwrap();
+        let c = &courbes(vec![vitesse, qualite("e", &[8, 12], "llama-cpp", "m.gguf")])[0];
+        assert_eq!(c.points[0].vitesse_etendue, None);
+        assert_eq!(c.points[1].vitesse_etendue, Some((19.3, 74.7)));
     }
 
     #[test]
