@@ -53,7 +53,9 @@
   const empechement = $derived.by(() => {
     if (!courbe) return null;
     if (!resume || !memeModele(resume.fichier.chemin, resume.fichier.taille_octets, courbe)) {
-      return `Pour la rejouer, ouvre ${courbe.modele.fichier} dans « Inspecter ».`;
+      const decoupe = /-\d{5}-of-\d{5}\.gguf$/.test(courbe.modele.fichier);
+      const parties = decoupe ? ', avec les mêmes parties qu’à la mesure' : '';
+      return `Pour la rejouer, ouvre ${courbe.modele.fichier} dans « Inspecter »${parties}.`;
     }
     const { nom, version } = courbe.moteur;
     if (!vitesses.moteurs?.some((m) => m.nom === nom && m.version === version)) {
@@ -80,7 +82,7 @@
       return;
     }
     rang = 0;
-    await courbes.tracer(resume.fichier.chemin, moteur, {
+    await courbes.tracer(resume.fichier.parties, moteur, {
       valeurs,
       repetitions: 3,
       prompt: 512,
@@ -97,7 +99,7 @@
     const { nom, version } = courbe.moteur;
     const recette = recetteDe(courbe);
     rang = 0;
-    await courbes.tracer(resume.fichier.chemin, { nom, version }, recette);
+    await courbes.tracer(resume.fichier.parties, { nom, version }, recette);
   }
 </script>
 

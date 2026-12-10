@@ -41,7 +41,11 @@ export interface Classe {
 /** Ce que l'inspecteur dit d'un fichier GGUF. */
 export interface Resume {
   fichier: {
+    /** Le fichier ouvert ; pour un modèle découpé réuni, sa première partie. */
     chemin: string;
+    /** Tous les fichiers lus, la première partie d'abord ; à redonner tels quels aux mesures. */
+    parties: string[];
+    /** La taille de tous les fichiers lus. */
     taille_octets: number;
     version_gguf: number;
     alignement: number;
@@ -87,8 +91,8 @@ export interface Resume {
   avertissements: string[];
 }
 
-/** Inspecte un fichier GGUF que l'utilisateur vient de désigner. Lecture seule. */
-export const inspecter = (chemin: string): Promise<Resume> => invoke<Resume>('inspecter', { chemin });
+/** Inspecte les fichiers que l'utilisateur vient de désigner : un modèle, ou toutes ses parties. Lecture seule. */
+export const inspecter = (chemins: readonly string[]): Promise<Resume> => invoke<Resume>('inspecter', { chemins });
 
 /** Un moteur partagé installé, que la mesure sait piloter. */
 export interface MoteurInstalle {
@@ -142,12 +146,12 @@ export const moteursInstalles = (): Promise<MoteurInstalle[]> => invoke<MoteurIn
 
 /** Mesure la vitesse d'un modèle désigné, pour chaque nombre d'experts actifs ; liste vide pour un modèle dense. */
 export const mesurerVitesse = (
-  chemin: string,
+  chemins: readonly string[],
   moteur: MoteurInstalle,
   options: Options,
   valeurs: number[],
 ): Promise<Serie> =>
-  invoke<Serie>('mesurer_vitesse', { chemin, moteur: moteur.nom, version: moteur.version, options, valeurs });
+  invoke<Serie>('mesurer_vitesse', { chemins, moteur: moteur.nom, version: moteur.version, options, valeurs });
 
 /** Un fichier du jeu de test, et s'il est là et conforme. */
 export interface EtatFichier {
@@ -196,14 +200,14 @@ export const telechargerJeu = (): Promise<EtatJeu> => invoke<EtatJeu>('telecharg
 
 /** Évalue un modèle désigné sur les mêmes questions, pour chaque nombre d'experts actifs. */
 export const mesurerQualite = (
-  chemin: string,
+  chemins: readonly string[],
   moteur: MoteurInstalle,
   valeurs: number[],
   questions: number,
   mode: Mode,
 ): Promise<Serie<ResultatQualite>> =>
   invoke<Serie<ResultatQualite>>('mesurer_qualite', {
-    chemin,
+    chemins,
     moteur: moteur.nom,
     version: moteur.version,
     epreuve: { valeurs, questions, mode },

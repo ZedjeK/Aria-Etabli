@@ -92,7 +92,8 @@ Au premier lancement après l'installation, un assistant présente l'appli et r�
 Paramètres.
 
 1. Ouvre la page « Inspecter ».
-2. Clique sur « Ouvrir un modèle » et choisis un fichier `.gguf`, ou dépose-le sur la fenêtre.
+2. Clique sur « Ouvrir un modèle » et choisis un fichier `.gguf`, ou dépose-le sur la fenêtre. Pour un modèle découpé,
+   prends toutes ses parties d'un coup.
 3. Lis la fiche du modèle ; les onglets donnent les tenseurs, les métadonnées et le template de chat.
 4. Ouvre « Mesurer », choisis le moteur et les nombres d'experts, puis « Mesurer ». Compte quelques minutes ;
    « Annuler » arrête la série.
@@ -179,9 +180,10 @@ Pour signaler une faille : voir [SECURITY.md](SECURITY.md).
   modèle piégé pourrait viser une faille de llama.cpp. N'ouvre que des modèles dont tu connais l'origine.
 - Format GGUF (versions 2 et 3) seulement ; les fichiers gros-boutistes (« big-endian ») ne sont pas lus.
 - Un type de quantification inconnu de l'appli s'affiche « inconnu(N) » ; sa taille est alors déduite, pas calculée.
-- Un modèle découpé en plusieurs fichiers (`…-00001-of-00002.gguf`) n'est inspecté que sur le fichier ouvert : ses
-  paramètres, son poids, ses types de tenseurs et ses blocs ne comptent pas les autres parties, et « Inspecter » le
-  signale. La mesure, elle, charge tout le modèle quand tu ouvres sa première partie.
+- Un modèle découpé en plusieurs fichiers (`…-00001-of-00002.gguf`) n'est compté en entier que si tu désignes toutes
+  ses parties ensemble : Etabli ne va pas chercher les autres de lui-même. Elles doivent être dans le même dossier et
+  garder leur nom d'origine. Avec la première partie seule, « Inspecter » et les séries de mesures ne notent que sa
+  taille et ses paramètres, et le disent ; la mesure, elle, charge quand même tout le modèle.
 - L'exe n'est pas signé : Windows (SmartScreen) peut avertir au premier lancement.
 - Windows sur ARM : par émulation, sans garantie.
 - Mises à jour : l'empreinte SHA-256 vérifie que le téléchargement est intact, pas d'où il vient. La provenance repose

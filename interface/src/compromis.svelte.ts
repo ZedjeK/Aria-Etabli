@@ -59,17 +59,17 @@ class Courbes {
   }
 
   /** La vitesse, puis la qualité ; une panne ou une annulation de la première arrête là. */
-  async tracer(chemin: string, moteur: MoteurInstalle, recette: Recette): Promise<void> {
+  async tracer(chemins: readonly string[], moteur: MoteurInstalle, recette: Recette): Promise<void> {
     if (this.enCours || vitesses.enCours || evaluation.enCours) return;
     this.enCours = true;
     this.erreur = null;
     try {
-      await vitesses.mesurer(chemin, moteur, optionsDe(recette), recette.valeurs);
+      await vitesses.mesurer(chemins, moteur, optionsDe(recette), recette.valeurs);
       if (vitesses.erreur !== null || vitesses.serie === null || vitesses.serie.annulee) {
         this.erreur = vitesses.erreur ?? 'Courbe annulée : la qualité n’a pas été mesurée.';
         return;
       }
-      await evaluation.evaluer(chemin, moteur, recette.valeurs, recette.questions, recette.mode);
+      await evaluation.evaluer(chemins, moteur, recette.valeurs, recette.questions, recette.mode);
       this.erreur = evaluation.erreur;
       await this.lire();
     } finally {

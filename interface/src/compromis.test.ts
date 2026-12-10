@@ -37,20 +37,20 @@ describe('rejouer une courbe', () => {
   });
 
   it('reprend la recette gardée, pour la vitesse puis la qualité', async () => {
-    await courbes.tracer('C:\\x\\m.gguf', moteur, recetteDe(gardee));
+    await courbes.tracer(['C:\\x\\m.gguf'], moteur, recetteDe(gardee));
     expect(faux.mesurer).toHaveBeenCalledWith(
-      'C:\\x\\m.gguf',
+      ['C:\\x\\m.gguf'],
       moteur,
       expect.objectContaining({ repetitions: 5, prompt: 256, generation: 64, expertsCpu: 2, contexte: 4096 }),
       [8, 4],
     );
-    expect(faux.evaluer).toHaveBeenCalledWith('C:\\x\\m.gguf', moteur, [8, 4], 50, 'brut');
+    expect(faux.evaluer).toHaveBeenCalledWith(['C:\\x\\m.gguf'], moteur, [8, 4], 50, 'brut');
     expect(courbes.liste).toHaveLength(1);
   });
 
   it('ne mesure pas la qualité si la vitesse est annulée', async () => {
     faux.vitesses.serie = { annulee: true };
-    await courbes.tracer('m.gguf', moteur, recetteDe(gardee));
+    await courbes.tracer(['m.gguf'], moteur, recetteDe(gardee));
     expect(faux.evaluer).not.toHaveBeenCalled();
     expect(courbes.erreur).toContain('annulée');
     expect(courbes.enCours).toBe(false);

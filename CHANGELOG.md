@@ -5,10 +5,21 @@ sont dans `docs/releases/`.
 
 ## Non publié
 
+### Ajouté
+
+- Un modèle découpé s'ouvre avec toutes ses parties, choisies ou déposées ensemble : « Inspecter », « Mesurer »,
+  « Qualité » et « Courbe » portent alors sur le modèle entier.
+
+### Modifié
+
+- Désigner plusieurs modèles différents à la fois est refusé ; avant, un dépôt n'ouvrait que le premier.
+- Une courbe gardée d'un modèle découpé, mesurée avec sa seule première partie, se rejoue en ouvrant cette partie
+  seule.
+
 ### Corrigé
 
-- Page « Inspecter » : un modèle découpé en plusieurs fichiers est signalé, sur tous les onglets. Les totaux affichés
-  ne comptent que le fichier ouvert (#28).
+- Page « Inspecter » : un modèle découpé ouvert par un seul de ses fichiers est signalé, sur tous les onglets. Les
+  totaux affichés ne comptent alors que lui (#28).
 - Pages « Mesurer » et « Courbe » : quand les répétitions d'une mesure de vitesse s'écartent de plus d'un quart, la
   moyenne est signalée comme non fiable, avec la plus lente et la plus rapide, y compris sur les courbes déjà gardées
   (#31).

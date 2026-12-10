@@ -22,14 +22,14 @@ class Vitesses {
   }
 
   /** Lance une série ; sans effet si une autre tourne déjà. */
-  async mesurer(chemin: string, moteur: MoteurInstalle, options: Options, valeurs: number[]): Promise<void> {
+  async mesurer(chemins: readonly string[], moteur: MoteurInstalle, options: Options, valeurs: number[]): Promise<void> {
     if (this.enCours) return;
     this.enCours = true;
     this.erreur = null;
     this.serie = null;
-    this.modele = chemin;
+    this.modele = chemins[0] ?? null;
     try {
-      this.serie = await mesurerVitesse(chemin, moteur, options, valeurs);
+      this.serie = await mesurerVitesse(chemins, moteur, options, valeurs);
       this.erreur = this.serie.erreur;
     } catch (e: unknown) {
       this.erreur = messageErreur(e);

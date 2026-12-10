@@ -63,7 +63,7 @@
       signaler("Les nombres d'experts sont des entiers séparés par des virgules.", true);
       return;
     }
-    await evaluation.evaluer(resume.fichier.chemin, moteur, valeurs, questions, mode);
+    await evaluation.evaluer(resume.fichier.parties, moteur, valeurs, questions, mode);
   }
 </script>
 

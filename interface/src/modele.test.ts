@@ -13,7 +13,7 @@ import { modele } from './modele.svelte';
 
 /** Une synthèse reconnaissable à son chemin : le reste n'est pas lu ici. */
 const synthese = (chemin: string): Partial<Resume> => ({
-  fichier: { chemin, taille_octets: 0, version_gguf: 3, alignement: 32, debut_donnees: 0 },
+  fichier: { chemin, parties: [chemin], taille_octets: 0, version_gguf: 3, alignement: 32, debut_donnees: 0 },
 });
 
 describe('le modèle ouvert', () => {
@@ -26,8 +26,8 @@ describe('le modèle ouvert', () => {
     let finir: (r: Partial<Resume>) => void = () => undefined;
     commande.inspecter.mockImplementationOnce(() => new Promise((ok) => (finir = ok)));
     commande.inspecter.mockResolvedValueOnce(synthese('second'));
-    const premier = modele.ouvrir('premier');
-    await modele.ouvrir('second');
+    const premier = modele.ouvrir(['premier']);
+    await modele.ouvrir(['second']);
     finir(synthese('premier'));
     await premier;
     expect(modele.resume?.fichier.chemin).toBe('second');
@@ -36,9 +36,9 @@ describe('le modèle ouvert', () => {
 
   it("dit pourquoi un fichier n'est pas lu, et retire la fiche d'avant", async () => {
     commande.inspecter.mockResolvedValueOnce(synthese('bon'));
-    await modele.ouvrir('bon');
+    await modele.ouvrir(['bon']);
     commande.inspecter.mockRejectedValueOnce('signature « GGUF » absente');
-    await modele.ouvrir('faux');
+    await modele.ouvrir(['faux']);
     expect(modele.resume).toBeNull();
     expect(modele.erreur).toContain('GGUF');
   });
@@ -47,5 +47,13 @@ describe('le modèle ouvert', () => {
     commande.choisir.mockResolvedValueOnce([]);
     await modele.choisir();
     expect(commande.inspecter).not.toHaveBeenCalled();
+  });
+
+  it("donne à lire tous les fichiers choisis, pour réunir un modèle découpé", async () => {
+    commande.choisir.mockResolvedValueOnce(['m-00001-of-00002.gguf', 'm-00002-of-00002.gguf']);
+    commande.inspecter.mockResolvedValueOnce(synthese('m-00001-of-00002.gguf'));
+    await modele.choisir();
+    expect(commande.choisir).toHaveBeenCalledWith(expect.objectContaining({ plusieurs: true }));
+    expect(commande.inspecter).toHaveBeenCalledWith(['m-00001-of-00002.gguf', 'm-00002-of-00002.gguf']);
   });
 });

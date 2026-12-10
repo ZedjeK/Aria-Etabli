@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use aria_coeur::carte_graphique::{self, Declaration};
 use aria_coeur::commun::Commun;
 use aria_coeur::donnees::{Dossier, ecrire_entier};
-use aria_coeur::fenetre::{Etat, fichiers, taches};
+use aria_coeur::fenetre::{Etat, taches};
 use aria_coeur::journal;
 use aria_coeur::mises_a_jour::{Version, ecrire_version};
 use aria_coeur::moteurs::{self, Plage};
@@ -21,6 +21,7 @@ use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
 use crate::carte;
+use crate::commandes::tous_designes;
 use crate::processus::Attache;
 
 /// Le nom d'Etabli dans les registres du dossier commun.
@@ -140,6 +141,8 @@ pub struct SerieRendue<R> {
 
 /// Ce qu'une série réserve avant de commencer, et rend en finissant.
 pub struct Preparation {
+    /// Les fichiers du modèle, la première partie d'abord.
+    modele: Vec<PathBuf>,
     _reservation: Reservation,
     _declaration: Declaration,
     avertissements: Vec<String>,
@@ -152,13 +155,12 @@ pub struct Preparation {
 pub fn preparer(
     app: &AppHandle,
     etat: &Etat,
-    chemin: &Path,
+    mut chemins: Vec<PathBuf>,
     moteur: &str,
     version: &str,
     libelle: &str,
 ) -> Result<Preparation, String> {
-    // L'interface n'est pas de confiance : seul un chemin choisi par l'utilisateur est lu.
-    if !fichiers::accorde(app, chemin) {
+    if !tous_designes(app, &chemins) {
         return Err("Ce modèle n'a pas été désigné : ouvre-le d'abord dans « Inspecter ».".to_owned());
     }
     let commun = Commun::du_profil()?;
@@ -178,13 +180,20 @@ pub fn preparer(
             )
         })
         .collect();
-    let mo = std::fs::metadata(chemin).map_or(0, |m| m.len() / 1_000_000);
+    // Dans un même dossier, les noms des parties se rangent dans leur ordre : la première vient en tête.
+    chemins.sort();
+    let mo = chemins
+        .iter()
+        .map(|c| std::fs::metadata(c).map_or(0, |m| m.len()))
+        .fold(0u64, u64::saturating_add)
+        / 1_000_000;
     let declaration = carte_graphique::declarer(&commun, APPLI, mo)?;
     if let Err(e) = moteurs::declarer_moteur(&commun, APPLI, &choisi.nom, numero) {
         journal::consigner(&etat.dossier, "mesure", &format!("moteur non déclaré : {e}"));
     }
 
     Ok(Preparation {
+        modele: chemins,
         _reservation: reservation,
         _declaration: declaration,
         avertissements,
@@ -230,13 +239,13 @@ impl Preparation {
     pub fn mener<R: Serialize>(
         self,
         etat: &Etat,
-        chemin: &Path,
         genre: &str,
         options: Options,
         valeurs: Vec<u32>,
         serie: impl FnOnce(&Demande<'_>, &mut dyn Suivi) -> Result<Serie<R>, String>,
     ) -> Result<SerieRendue<R>, String> {
         let Preparation {
+            modele,
             _reservation,
             _declaration,
             mut avertissements,
@@ -246,7 +255,7 @@ impl Preparation {
         } = self;
         let demande = Demande {
             executable: &executable,
-            modele: chemin,
+            modele: &modele,
             moteur_nom: &moteur.nom,
             moteur_version: &moteur.version,
             carte_graphique: carte::nom(),
@@ -262,7 +271,8 @@ impl Preparation {
         };
         serie.avertissements.append(&mut avertissements);
 
-        let nom = chemin
+        let premier = modele.first().map_or_else(|| Path::new(""), PathBuf::as_path);
+        let nom = premier
             .file_name()
             .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
         // "genre" nomme aussi le fichier, sans accent ; le journal, lui, s'écrit en français.
@@ -278,7 +288,7 @@ impl Preparation {
         let fichier = if serie.resultats.is_empty() {
             None
         } else {
-            match garder(&etat.dossier, chemin, genre, &serie) {
+            match garder(&etat.dossier, premier, genre, &serie) {
                 Ok(chemin) => Some(chemin.display().to_string()),
                 Err(e) => {
                     serie.avertissements.push(e);
@@ -303,15 +313,14 @@ impl Preparation {
 pub fn mesurer_vitesse(
     app: AppHandle,
     etat: State<'_, Etat>,
-    chemin: PathBuf,
+    chemins: Vec<PathBuf>,
     moteur: String,
     version: String,
     options: Options,
     valeurs: Vec<u32>,
 ) -> Result<SerieRendue<Resultat>, String> {
-    preparer(&app, &etat, &chemin, &moteur, &version, "Mesure de vitesse")?.mener(
+    preparer(&app, &etat, chemins, &moteur, &version, "Mesure de vitesse")?.mener(
         &etat,
-        &chemin,
         "vitesse",
         options,
         valeurs,

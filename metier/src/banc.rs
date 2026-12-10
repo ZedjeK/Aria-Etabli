@@ -3,19 +3,19 @@
 //! Pour la vitesse, la requête donne le prompt en jetons (taille exacte), interdit de s'arrêter avant la fin (`ignore_eos`), à
 //! température 0 et sans cache de prompt. Les vitesses sont celles que le serveur déclare dans `timings`.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Child;
 use std::time::Duration;
 
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use crate::gguf;
 use crate::inspecteur::{self, Resume};
 use crate::mesure::{
     Configuration, GRAINE, ModeleDecrit, MoteurDecrit, Options, ReglagesEmployes, Resultat, Vitesse,
     valeurs_valides,
 };
+use crate::parties;
 use crate::qualite::{self, ConfigurationQualite, Mode, Question, ReglagesQualite, Reponse, ResultatQualite};
 use crate::serveur::{self, Client, Serveur};
 
@@ -25,6 +25,9 @@ const DELAI_DEMARRAGE: Duration = Duration::from_secs(600);
 const DELAI_REQUETE: Duration = Duration::from_secs(900);
 /// Au-delà, la carte sert à autre chose : les vitesses sont faussées.
 const SEUIL_CARTE_OCCUPEE: u32 = 10;
+const RESERVE_PARTIE_ISOLEE: &str = "Modèle découpé dont un seul fichier a été désigné : la taille et le nombre de paramètres notés dans \
+    cette série ne sont que les siens. Ouvre toutes ses parties ensemble dans « Inspecter » pour noter ceux du modèle \
+    entier.";
 
 /// Ce que la fenêtre apporte à une mesure : la progression, l'annulation, et ce qu'elle sait de la machine.
 pub trait Suivi {
@@ -46,7 +49,8 @@ pub trait Suivi {
 /// Ce qu'on mesure.
 pub struct Demande<'a> {
     pub executable: &'a Path,
-    pub modele: &'a Path,
+    /// Les fichiers désignés du modèle : un seul, ou toutes les parties d'un modèle découpé.
+    pub modele: &'a [PathBuf],
     pub moteur_nom: &'a str,
     pub moteur_version: &'a str,
     pub carte_graphique: Option<String>,
@@ -67,6 +71,10 @@ pub struct Serie<R> {
 
 /// Ce que la série tire du fichier avant de lancer quoi que ce soit.
 struct Modele {
+    /// Ce que llama-server reçoit : le fichier, ou la première partie.
+    chemin: PathBuf,
+    /// Ce que la série ne peut pas dire de ce modèle.
+    reserve: Option<&'static str>,
     decrit: ModeleDecrit,
     experts: Option<(String, Option<i64>, i64)>,
     types_inconnus: bool,
@@ -74,7 +82,7 @@ struct Modele {
     gabarit: bool,
 }
 
-fn decrire(resume: Resume, fichier: String) -> Modele {
+fn decrire(resume: Resume, fichier: String, chemin: PathBuf) -> Modele {
     let experts = match (
         resume.experts.moe,
         resume.experts.actifs.cle,
@@ -84,6 +92,8 @@ fn decrire(resume: Resume, fichier: String) -> Modele {
         _ => None,
     };
     Modele {
+        chemin,
+        reserve: None,
         types_inconnus: !resume.tenseurs.octets_exacts,
         gabarit: resume.tokenizer.template_de_chat.present,
         experts,
@@ -286,7 +296,7 @@ fn lancer(
         .as_ref()
         .zip(experts)
         .map(|((nom, _, _), n)| (nom.as_str(), n));
-    let args = serveur::arguments(demande.modele, port, &demande.options, surcharge);
+    let args = serveur::arguments(&modele.chemin, port, &demande.options, surcharge);
     let libelle = experts.map_or_else(String::new, |n| format!("{n} experts actifs, "));
     suivi.avancer(part, &format!("{libelle}chargement du modèle"));
     let mut lance = Serveur::lancer(demande.executable, &args, &cle, |enfant| suivi.confier(enfant))?;
@@ -534,12 +544,14 @@ fn evaluer_une(
 /// serveur.
 fn preparer(demande: &Demande<'_>) -> Result<(Modele, Vec<Option<u32>>), String> {
     demande.options.verifier()?;
-    let fichier = gguf::lire(demande.modele).map_err(|e| e.to_string())?;
-    let nom = demande
-        .modele
+    let lu = parties::lire(demande.modele).map_err(|e| e.to_string())?;
+    let chemin = lu.chemins.first().cloned().ok_or("Aucun fichier à mesurer.")?;
+    let nom = chemin
         .file_name()
         .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-    let modele = decrire(inspecteur::resumer(fichier, "", false), nom);
+    let reserve = inspecteur::partie_isolee(&lu.fichier).map(|_| RESERVE_PARTIE_ISOLEE);
+    let mut modele = decrire(inspecteur::resumer(lu.fichier, "", false), nom, chemin);
+    modele.reserve = reserve;
     if modele.experts.as_ref().is_some_and(|(cle, _, _)| !cle_sure(cle)) {
         return Err(
             "Le nom d'architecture de ce fichier contient des caractères inattendus : il n'est pas mesuré."
@@ -601,9 +613,11 @@ fn en_serie<R>(
 /// Réglages hors bornes, modèle illisible, ou valeurs d'experts qui ne conviennent pas à ce modèle.
 pub fn mesurer(demande: &Demande<'_>, suivi: &mut dyn Suivi) -> Result<Serie<Resultat>, String> {
     let (modele, valeurs) = preparer(demande)?;
-    Ok(en_serie(valeurs, suivi, |experts, suivi, part| {
+    let mut serie = en_serie(valeurs, suivi, |experts, suivi, part| {
         mesurer_une(demande, &modele, experts, suivi, part)
-    }))
+    });
+    serie.avertissements.extend(modele.reserve.map(str::to_owned));
+    Ok(serie)
 }
 
 /// Mène la série de qualité, sur les mêmes questions pour chaque valeur.
@@ -638,6 +652,7 @@ pub fn evaluer(
                 .to_owned(),
         );
     }
+    serie.avertissements.extend(modele.reserve.map(str::to_owned));
     Ok(serie)
 }
 #[cfg(test)]
@@ -648,6 +663,7 @@ mod tests {
     use std::thread;
 
     use super::*;
+    use crate::essai::{Dossier, nom_de_partie, partie_gguf};
 
     /// Un faux llama-server : répond comme le vrai aux quatre chemins, et exige la clé sauf si `ouvert`.
     fn faux_serveur(ouvert: bool, generation: u32) -> u16 {
@@ -799,6 +815,44 @@ mod tests {
         s.annulee = true;
         let rendu = interroger(&client, Mode::Chat, &[], &questions, None, &mut s, (0.0, 1.0)).unwrap();
         assert!(rendu.is_none());
+    }
+
+    fn demande(modele: &[PathBuf]) -> Demande<'_> {
+        Demande {
+            executable: Path::new("llama-server.exe"),
+            modele,
+            moteur_nom: "llama-cpp",
+            moteur_version: "1.0.0",
+            carte_graphique: None,
+            options: Options::default(),
+            valeurs: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn un_modele_decoupe_se_mesure_et_se_decrit_en_entier() {
+        let d = Dossier::nouveau("banc-entier");
+        let a = d.poser(&nom_de_partie("m", 0, 2), &partie_gguf(0, 2, 2, "a"));
+        let b = d.poser(&nom_de_partie("m", 1, 2), &partie_gguf(1, 2, 2, "b"));
+        let taille = std::fs::metadata(&a).unwrap().len() + std::fs::metadata(&b).unwrap().len();
+        let fichiers = [b, a.clone()];
+        let (modele, _) = preparer(&demande(&fichiers)).unwrap();
+        assert_eq!(modele.chemin, a);
+        assert_eq!(modele.decrit.fichier, "m-00001-of-00002.gguf");
+        assert_eq!(
+            (modele.decrit.taille_octets, modele.decrit.parametres),
+            (taille, 8)
+        );
+        assert!(modele.reserve.is_none());
+    }
+
+    #[test]
+    fn une_partie_seule_met_une_reserve_sur_la_serie() {
+        let d = Dossier::nouveau("banc-isolee");
+        let fichiers = [d.poser(&nom_de_partie("m", 0, 2), &partie_gguf(0, 2, 2, "a"))];
+        let (modele, _) = preparer(&demande(&fichiers)).unwrap();
+        assert_eq!(modele.decrit.parametres, 4);
+        assert!(modele.reserve.is_some_and(|r| r.contains("un seul fichier")));
     }
 
     #[test]

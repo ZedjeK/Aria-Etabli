@@ -57,7 +57,7 @@
       return;
     }
     await vitesses.mesurer(
-      resume.fichier.chemin,
+      resume.fichier.parties,
       moteur,
       {
         couchesGpu: couches,

@@ -49,7 +49,7 @@ class Evaluation {
 
   /** Lance une série ; sans effet si une autre tourne déjà. */
   async evaluer(
-    chemin: string,
+    chemins: readonly string[],
     moteur: MoteurInstalle,
     valeurs: number[],
     questions: number,
@@ -59,9 +59,9 @@ class Evaluation {
     this.enCours = true;
     this.erreur = null;
     this.serie = null;
-    this.modele = chemin;
+    this.modele = chemins[0] ?? null;
     try {
-      this.serie = await mesurerQualite(chemin, moteur, valeurs, questions, mode);
+      this.serie = await mesurerQualite(chemins, moteur, valeurs, questions, mode);
       this.erreur = this.serie.erreur;
     } catch (e: unknown) {
       this.erreur = messageErreur(e);

@@ -8,7 +8,7 @@ const lisible = (texte: string): string => texte.replace(/\s/g, ' ');
 function resume(moe: boolean): Resume {
   const absent = { valeur: null, cle: null };
   return {
-    fichier: { chemin: 'm.gguf', taille_octets: 10, version_gguf: 3, alignement: 32, debut_donnees: 0 },
+    fichier: { chemin: 'm.gguf', parties: ['m.gguf'], taille_octets: 10, version_gguf: 3, alignement: 32, debut_donnees: 0 },
     general: {
       nom: 'Essai',
       architecture: 'zzz',
