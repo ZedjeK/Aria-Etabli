@@ -9,6 +9,9 @@ pub const MAX_VALEURS: usize = 32;
 /// Graine envoyée à chaque requête.
 pub const GRAINE: u32 = 1;
 const FLASH_ATTN: [&str; 3] = ["on", "off", "auto"];
+/// Écart entre la répétition la plus lente et la plus rapide, rapporté à la plus rapide, au-delà duquel la moyenne ne
+/// dit plus rien. Les répétitions saines relevées s'écartent de 17 % au plus, les effondrées de 74 % et plus.
+const ECART_SUSPECT: f64 = 0.25;
 
 /// Les réglages d'une mesure. Un champ absent laisse le moteur choisir.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -208,6 +211,14 @@ impl Vitesse {
             echantillons,
         }
     }
+
+    /// La répétition la plus lente et la plus rapide, si elles s'écartent trop pour que la moyenne les représente.
+    #[must_use]
+    pub fn divergence(&self) -> Option<(f64, f64)> {
+        let bas = self.echantillons.iter().copied().reduce(f64::min)?;
+        let haut = self.echantillons.iter().copied().reduce(f64::max)?;
+        (haut - bas > haut * ECART_SUSPECT).then_some((bas, haut))
+    }
 }
 
 /// La mesure d'une valeur d'experts actifs.
@@ -347,6 +358,21 @@ mod tests {
         let v = Vitesse::de(vec![2.0, 4.0, 6.0]);
         assert!((v.moyenne - 4.0).abs() < 1e-9 && (v.ecart_type - 2.0).abs() < 1e-9);
         assert!(Vitesse::de(vec![5.0]).ecart_type.abs() < 1e-9);
+    }
+
+    #[test]
+    fn des_repetitions_qui_s_ecartent_de_plus_d_un_quart_sont_signalees() {
+        // Relevés réels : un effondrement parmi trois, puis deux.
+        assert_eq!(
+            Vitesse::de(vec![74.7, 73.5, 19.3]).divergence(),
+            Some((19.3, 74.7))
+        );
+        assert_eq!(Vitesse::de(vec![3.4, 3.4, 61.8]).divergence(), Some((3.4, 61.8)));
+        // Relevés sains, dont la lecture la plus dispersée.
+        assert_eq!(Vitesse::de(vec![79.4, 72.3, 74.3]).divergence(), None);
+        assert_eq!(Vitesse::de(vec![2052.5, 2090.9, 1728.3]).divergence(), None);
+        assert_eq!(Vitesse::de(vec![5.0]).divergence(), None);
+        assert_eq!(Vitesse::de(Vec::new()).divergence(), None);
     }
 
     #[test]

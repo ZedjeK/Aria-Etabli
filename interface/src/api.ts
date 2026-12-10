@@ -215,6 +215,8 @@ export interface PointCompromis {
   vitesse: number;
   vitesse_bas: number;
   vitesse_haut: number;
+  /** Répétitions la plus lente et la plus rapide, quand elles divergent trop pour que `vitesse` soit fiable. */
+  vitesse_etendue: [number, number] | null;
   justesse: number;
   justesse_bas: number;
   justesse_haut: number;
