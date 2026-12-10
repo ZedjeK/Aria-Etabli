@@ -47,6 +47,8 @@
       yHaut: p.justesse_haut,
     })),
   );
+  /** Les nombres d'experts dont la vitesse n'est pas fiable. */
+  const instables = $derived((courbe?.points ?? []).filter((p) => p.vitesse_etendue !== null).map((p) => p.experts));
   /** Pourquoi la courbe affichée ne peut pas être rejouée, ou rien. */
   const empechement = $derived.by(() => {
     if (!courbe) return null;
@@ -174,13 +176,24 @@
         {#each courbe.points as p (p.experts)}
           <tr>
             <th scope="row">{p.experts}</th>
-            <td class="nombre">{entier(p.vitesse)}</td>
+            <td class="nombre">
+              {entier(p.vitesse)}
+              {#if p.vitesse_etendue}
+                <span class="doute">(de {entier(p.vitesse_etendue[0])} à {entier(p.vitesse_etendue[1])})</span>
+              {/if}
+            </td>
             <td class="nombre">{entier(p.justesse)} %</td>
             <td class="nombre">{entier(p.justesse_bas)} à {entier(p.justesse_haut)} %</td>
           </tr>
         {/each}
       </tbody>
     </table>
+    {#if instables.length > 0}
+      <p class="doute">
+        Vitesse non fiable à {instables.join(', ')} experts actifs : les répétitions s'écartent de plus d'un quart. Ferme
+        les autres programmes et trace la courbe à nouveau.
+      </p>
+    {/if}
     <p class="discret">
       Recette : {courbe.moteur.nom}
       {courbe.moteur.version}, {courbe.vitesse.repetitions} répétitions de {courbe.vitesse.generation} jetons après un
@@ -232,7 +245,8 @@
   .coupe {
     overflow-wrap: anywhere;
   }
-  .erreur {
+  .erreur,
+  .doute {
     color: var(--orange);
   }
   table {

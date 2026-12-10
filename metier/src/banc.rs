@@ -245,6 +245,31 @@ fn avertissements(
     liste
 }
 
+/// Les vitesses dont les répétitions divergent : la moyenne affichée ne correspond alors à aucune mesure.
+fn divergences(experts: Option<u32>, lecture: &Vitesse, generation: &Vitesse) -> Vec<String> {
+    let qui = match experts {
+        None => "Modèle tel quel".to_owned(),
+        Some(1) => "À 1 expert actif".to_owned(),
+        Some(n) => format!("À {n} experts actifs"),
+    };
+    let chiffre = |v: f64| format!("{v:.1}").replace('.', ",");
+    [
+        ("de la lecture du prompt", lecture),
+        ("de la génération", generation),
+    ]
+    .into_iter()
+    .filter_map(|(quoi, vitesse)| {
+        let (bas, haut) = vitesse.divergence()?;
+        Some(format!(
+            "{qui}, les répétitions {quoi} vont de {} à {} jetons par seconde : la moyenne n'est pas fiable. \
+                 Ferme les autres programmes et refais la mesure.",
+            chiffre(bas),
+            chiffre(haut)
+        ))
+    })
+    .collect()
+}
+
 /// Un serveur chargé avec ce réglage d'experts, qui exige sa clé, et ce qu'on sait de lui.
 struct Pret {
     /// Arrêté quand cette valeur est lâchée.
@@ -342,6 +367,8 @@ fn mesurer_une(
 
     let options = &demande.options;
     let (cle_experts, natif, totaux) = experts_du(modele);
+    let mut a_noter = avertissements(pret.occupation, options, natif, experts);
+    a_noter.extend(divergences(experts, &lecture, &generation));
     Ok(Some(Resultat {
         date: suivi.maintenant(),
         configuration: Configuration {
@@ -372,7 +399,7 @@ fn mesurer_une(
         generation,
         jetons_lus,
         occupation_gpu_avant: pret.occupation,
-        avertissements: avertissements(pret.occupation, options, natif, experts),
+        avertissements: a_noter,
     }))
 }
 
@@ -826,6 +853,24 @@ mod tests {
         let (modele, _) = preparer(&demande(&fichiers)).unwrap();
         assert_eq!(modele.decrit.parametres, 4);
         assert!(modele.reserve.is_some_and(|r| r.contains("un seul fichier")));
+    }
+
+    #[test]
+    fn des_repetitions_effondrees_sont_dites_avec_leur_valeur_d_experts() {
+        let saine = Vitesse::de(vec![83.0, 84.0, 82.0]);
+        let effondree = Vitesse::de(vec![74.7, 73.5, 19.3]);
+        assert!(divergences(Some(8), &saine, &saine).is_empty());
+        let liste = divergences(Some(12), &saine, &effondree);
+        assert_eq!(liste.len(), 1);
+        assert!(liste[0].starts_with("À 12 experts actifs"), "{}", liste[0]);
+        assert!(
+            liste[0].contains("de la génération vont de 19,3 à 74,7"),
+            "{}",
+            liste[0]
+        );
+        assert_eq!(divergences(Some(1), &effondree, &effondree).len(), 2);
+        assert!(divergences(Some(1), &effondree, &saine)[0].starts_with("À 1 expert actif,"));
+        assert!(divergences(None, &saine, &effondree)[0].starts_with("Modèle tel quel,"));
     }
 
     #[test]

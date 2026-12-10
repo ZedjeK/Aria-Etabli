@@ -174,6 +174,8 @@ Pour signaler une faille : voir [SECURITY.md](SECURITY.md).
 - Une courbe n'associe qu'une vitesse et une qualité du même modèle, mesurées avec le même moteur sur la même machine.
   Rejouée, elle reprend la même recette ; les vitesses varient un peu d'une fois sur l'autre.
 - Une vitesse dépend de ce qui occupe la carte à cet instant : compare des séries faites dans les mêmes conditions.
+- Quand les répétitions d'une valeur s'écartent de plus d'un quart, sa moyenne est signalée comme non fiable : refais
+  la mesure.
 - La mesure lance l'exécutable du dossier commun, que tout programme de ton compte peut modifier ; et un fichier de
   modèle piégé pourrait viser une faille de llama.cpp. N'ouvre que des modèles dont tu connais l'origine.
 - Format GGUF (versions 2 et 3) seulement ; les fichiers gros-boutistes (« big-endian ») ne sont pas lus.

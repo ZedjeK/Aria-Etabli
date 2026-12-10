@@ -20,6 +20,9 @@ sont dans `docs/releases/`.
 
 - Page « Inspecter » : un modèle découpé ouvert par un seul de ses fichiers est signalé, sur tous les onglets. Les
   totaux affichés ne comptent alors que lui (#28).
+- Pages « Mesurer » et « Courbe » : quand les répétitions d'une mesure de vitesse s'écartent de plus d'un quart, la
+  moyenne est signalée comme non fiable, avec la plus lente et la plus rapide, y compris sur les courbes déjà gardées
+  (#31).
 
 ## 0.1.0
 
