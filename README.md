@@ -1,11 +1,30 @@
 <p align="center">
-  <img src="docs/logo.png" width="160" alt="Logo d'Aria Etabli : le A néon de la famille Aria dans sa cartouche, avec une loupe orange">
+  <img src="docs/logo.png" width="160"
+    alt="Logo d'Aria Etabli : le A néon de la famille Aria dans sa cartouche, avec une loupe orange">
 </p>
 
 <h1 align="center">Aria Etabli</h1>
 
 <p align="center">
-  Ouvre un modèle de langage local, change un réglage, et mesure ce que ça change.
+  <strong>Ouvre un modèle de langage local, change un réglage, et mesure ce que ça change.</strong>
+</p>
+
+<p align="center">
+  <a href="https://github.com/ZedjeK/Aria-Etabli/releases">
+    <img src="https://img.shields.io/github/v/release/ZedjeK/Aria-Etabli?include_prereleases&label=version&color=f28c28"
+      alt="Dernière version">
+  </a>
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0078d4" alt="Windows 10 ou 11, 64 bits">
+  <img src="https://img.shields.io/badge/t%C3%A9l%C3%A9m%C3%A9trie-aucune-2ea44f" alt="Aucune télémétrie">
+  <a href="LICENSE">
+    <img src="https://img.shields.io/github/license/ZedjeK/Aria-Etabli?label=licence&color=5b7cfa" alt="Licence MIT">
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/ZedjeK/Aria-Etabli/releases"><strong>Télécharger</strong></a>
+  · <a href="#installation">Installation</a>
+  · <a href="#limites-à-connaître">Limites à connaître</a>
 </p>
 
 ## Ce qu'il fait
@@ -24,10 +43,12 @@ Elle sait aussi **mesurer la vitesse** du modèle ouvert selon le nombre d'exper
 seconde, en tableau et en courbes.
 
 La page « Qualité » dit ce que vaut le modèle ainsi réglé : il répond aux mêmes problèmes de calcul (jeu GSM8K) pour
-chaque nombre d'experts, en conversation (avec son gabarit de chat) ou en complétion brute, et la part de réponses justes
+chaque nombre d'experts, en conversation (avec son gabarit de chat) ou en complétion brute, et la part de réponses
+justes
 s'affiche avec son intervalle à 95 %.
 
-La page « Courbe » met les deux en regard : elle mesure la vitesse puis la qualité sur les mêmes nombres d'experts, trace
+La page « Courbe » met les deux en regard : elle mesure la vitesse puis la qualité sur les mêmes nombres d'experts,
+trace
 un point par nombre, et rejoue une courbe gardée avec exactement la même recette.
 ## Avant de commencer
 
@@ -92,8 +113,9 @@ Au premier lancement après l'installation, un assistant présente l'appli et r�
 Paramètres.
 
 1. Ouvre la page « Inspecter ».
-2. Clique sur « Ouvrir un modèle » et choisis un fichier `.gguf`, ou dépose-le sur la fenêtre. Pour un modèle découpé,
-   prends toutes ses parties d'un coup.
+2. Clique sur « Ouvrir un modèle » et choisis un fichier `.gguf`, ou dépose-le sur la fenêtre. À partir de la version
+qui
+   suivra la 0.1.0, prends toutes les parties d'un modèle découpé d'un coup.
 3. Lis la fiche du modèle ; les onglets donnent les tenseurs, les métadonnées et le template de chat.
 4. Ouvre « Mesurer », choisis le moteur et les nombres d'experts, puis « Mesurer ». Compte quelques minutes ;
    « Annuler » arrête la série.
@@ -154,8 +176,10 @@ de `sauvegardes\versions\<version>\` à la place de ceux de l'appli.
 
 - **Droits** : l'appli se lance sans droits administrateur.
 - **Connexions sortantes** : `api.github.com` pour chercher une mise à jour (si la case est cochée), puis `github.com`
-  et son serveur de fichiers pour la télécharger, sur ton clic ; `raw.githubusercontent.com` pour le jeu de test, sur ton
-  clic, à une version figée et vérifiée par empreinte SHA-256. Aucune autre, et aucune télémétrie.- **Pendant une mesure** : le `llama-server` n'écoute que sur ta machine (`127.0.0.1`), exige une clé tirée au hasard
+  et son serveur de fichiers pour la télécharger, sur ton clic ; `raw.githubusercontent.com` pour le jeu de test, sur
+  ton
+  clic, à une version figée et vérifiée par empreinte SHA-256. Aucune autre, et aucune télémétrie.
+- **Pendant une mesure** : le `llama-server` n'écoute que sur ta machine (`127.0.0.1`), exige une clé tirée au hasard
   pour ce seul lancement, et s'arrête avec l'appli, même fermée brutalement.- **Secrets** : Etabli n'en garde aucun.
 
 Signature du code (code signing policy) : voir
@@ -174,16 +198,18 @@ Pour signaler une faille : voir [SECURITY.md](SECURITY.md).
 - Une courbe n'associe qu'une vitesse et une qualité du même modèle, mesurées avec le même moteur sur la même machine.
   Rejouée, elle reprend la même recette ; les vitesses varient un peu d'une fois sur l'autre.
 - Une vitesse dépend de ce qui occupe la carte à cet instant : compare des séries faites dans les mêmes conditions.
-- Quand les répétitions d'une valeur s'écartent de plus d'un quart, sa moyenne est signalée comme non fiable : refais
-  la mesure.
+- À partir de la version qui suivra la 0.1.0, une moyenne dont les répétitions s'écartent de plus d'un quart est
+  signalée comme non fiable : refais la mesure.
 - La mesure lance l'exécutable du dossier commun, que tout programme de ton compte peut modifier ; et un fichier de
   modèle piégé pourrait viser une faille de llama.cpp. N'ouvre que des modèles dont tu connais l'origine.
 - Format GGUF (versions 2 et 3) seulement ; les fichiers gros-boutistes (« big-endian ») ne sont pas lus.
 - Un type de quantification inconnu de l'appli s'affiche « inconnu(N) » ; sa taille est alors déduite, pas calculée.
-- Un modèle découpé en plusieurs fichiers (`…-00001-of-00002.gguf`) n'est compté en entier que si tu désignes toutes
-  ses parties ensemble : Etabli ne va pas chercher les autres de lui-même. Elles doivent être dans le même dossier et
-  garder leur nom d'origine. Avec la première partie seule, « Inspecter » et les séries de mesures ne notent que sa
-  taille et ses paramètres, et le disent ; la mesure, elle, charge quand même tout le modèle.
+- En 0.1.0, un modèle découpé n'est compté que par le fichier ouvert, sans avertissement. À partir de la version qui
+  suivra la 0.1.0, un modèle découpé en plusieurs fichiers (`…-00001-of-00002.gguf`) n'est compté en entier que si tu
+  désignes toutes ses parties ensemble : Etabli ne va pas chercher les autres de lui-même. Elles doivent
+  être dans le même dossier et garder leur nom d'origine. Avec la première partie seule,
+  « Inspecter » et les séries de mesures ne notent que sa taille et ses paramètres,
+  et le disent ; la mesure, elle, charge quand même tout le modèle.
 - L'exe n'est pas signé : Windows (SmartScreen) peut avertir au premier lancement.
 - Windows sur ARM : par émulation, sans garantie.
 - Mises à jour : l'empreinte SHA-256 vérifie que le téléchargement est intact, pas d'où il vient. La provenance repose
@@ -220,6 +246,17 @@ Sans lui, `tester.ps1` saute ce contrôle et le dit.
 
 `tester.ps1` lance les contrôles et les tests de l'interface et du Rust ;
 `build.ps1` construit l'exe dans `.work\sortie\`.
+
+L'exe que tu compiles n'est pas identique, octet pour octet, à celui de la page
+des versions : la compilation n'est pas reproductible. Pour compiler une version
+publiée, pars de son tag (`git switch --detach vX.Y.Z`) ; le fichier
+`BUILDINFO.txt` de son zip dit de quel commit elle vient. Pour vérifier l'exe
+publié lui-même, compare l'empreinte du zip à son fichier `.sha256` et lance
+`gh attestation verify` (voir « Si ça ne marche pas »).
+
+Les compilations de Rust prennent vite plusieurs gigaoctets : `.\tools\nettoyer.ps1`
+libère cette place (il montre ce qu'il supprimerait et demande ton accord ; la
+compilation suivante sera plus longue).
 
 ## Structure
 

@@ -7,6 +7,8 @@ jour quand l'appli change.
 | --- | --- |
 | Nom | Aria Etabli (dépôt et exe : `Aria-Etabli`) |
 | Promesse | Ouvre un modèle de langage local, change un réglage, et mesure ce que ça change. |
+| Topics GitHub | `llm` `gguf` `llama-cpp` `benchmark` |
+| Capture du README | la page « Courbe » avec une courbe tracée ; aucun chemin ni nom de compte à l'écran (pas encore faite) |
 | Symbole de la cartouche | une loupe (`docs/symbole.svg`) |
 | Fond animé | des « cases-experts » : de petits carrés qui s'allument et s'éteignent en traversant la fenêtre ; rythme et départ tirés au hasard ; nombre par défaut du socle (2 à 5) |
 | Stack | Rust, Tauri 2, Svelte 5 (TypeScript) |

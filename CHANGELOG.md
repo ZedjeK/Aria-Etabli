@@ -12,6 +12,8 @@ sont dans `docs/releases/`.
 
 ### Modifié
 
+- Socle 2.7.0 : la cartouche du menu est plus grande, un fichier désigné est aussi vérifié sur le disque (liens et
+  jonctions suivis), et `Aria-Etabli.exe --quitter` ferme l'appli ouverte.
 - Désigner plusieurs modèles différents à la fois est refusé ; avant, un dépôt n'ouvrait que le premier.
 - Une courbe gardée d'un modèle découpé, mesurée avec sa seule première partie, se rejoue en ouvrant cette partie
   seule.
