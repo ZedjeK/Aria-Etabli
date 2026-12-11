@@ -29,9 +29,13 @@
 
 ## Ce qu'il fait
 
-Aria Etabli sera un établi pour les modèles de langage au format GGUF : lire ce qu'un modèle contient, changer un
-réglage sans toucher à ses poids (par exemple le nombre d'experts actifs), puis mesurer la vitesse et la qualité avant
-et après.
+Aria Etabli est un établi pour les modèles de langage au format GGUF : lire ce qu'un modèle contient, changer un
+réglage sans toucher à ses poids (le nombre d'experts actifs), puis mesurer la vitesse et la qualité avant et après.
+
+<p align="center">
+  <img src="docs/capture.png" width="760"
+    alt="La page « Courbe » d'Aria Etabli : réponses justes selon la vitesse, un point par nombre d'experts">
+</p>
 
 Aujourd'hui, l'appli sait **inspecter** un modèle : tu choisis un fichier GGUF (ou tu le déposes sur la fenêtre) et la
 page « Inspecter » montre son architecture, ses blocs, ses experts (au total et actifs), son contexte, son tokenizer,
@@ -44,12 +48,11 @@ seconde, en tableau et en courbes.
 
 La page « Qualité » dit ce que vaut le modèle ainsi réglé : il répond aux mêmes problèmes de calcul (jeu GSM8K) pour
 chaque nombre d'experts, en conversation (avec son gabarit de chat) ou en complétion brute, et la part de réponses
-justes
-s'affiche avec son intervalle à 95 %.
+justes s'affiche avec son intervalle à 95 %.
 
 La page « Courbe » met les deux en regard : elle mesure la vitesse puis la qualité sur les mêmes nombres d'experts,
-trace
-un point par nombre, et rejoue une courbe gardée avec exactement la même recette.
+trace un point par nombre, et rejoue une courbe gardée avec exactement la même recette.
+
 ## Avant de commencer
 
 Windows 11, ou Windows 10 22H2, en 64 bits. L'appli ne demande rien d'autre à installer : WebView2, le moteur
@@ -59,8 +62,6 @@ Pour mesurer, il faut aussi un moteur llama.cpp dans `%USERPROFILE%\.Aria\moteur
 et une carte graphique NVIDIA si tu veux des chiffres de carte graphique.
 
 ## Installation
-
-⚠️ Tant que la page des versions de ce dépôt est vide, voir « Compiler soi-même ».
 
 1. Télécharge `Aria-Etabli-<version>.zip` depuis la page des versions.
 2. Décompresse d'abord le zip en entier : clic droit, « Extraire tout ».
@@ -113,9 +114,8 @@ Au premier lancement après l'installation, un assistant présente l'appli et r�
 Paramètres.
 
 1. Ouvre la page « Inspecter ».
-2. Clique sur « Ouvrir un modèle » et choisis un fichier `.gguf`, ou dépose-le sur la fenêtre. À partir de la version
-qui
-   suivra la 0.1.0, prends toutes les parties d'un modèle découpé d'un coup.
+2. Clique sur « Ouvrir un modèle » et choisis un fichier `.gguf`, ou dépose-le sur la fenêtre. Pour un modèle découpé,
+   prends toutes ses parties d'un coup.
 3. Lis la fiche du modèle ; les onglets donnent les tenseurs, les métadonnées et le template de chat.
 4. Ouvre « Mesurer », choisis le moteur et les nombres d'experts, puis « Mesurer ». Compte quelques minutes ;
    « Annuler » arrête la série.
@@ -198,14 +198,12 @@ Pour signaler une faille : voir [SECURITY.md](SECURITY.md).
 - Une courbe n'associe qu'une vitesse et une qualité du même modèle, mesurées avec le même moteur sur la même machine.
   Rejouée, elle reprend la même recette ; les vitesses varient un peu d'une fois sur l'autre.
 - Une vitesse dépend de ce qui occupe la carte à cet instant : compare des séries faites dans les mêmes conditions.
-- À partir de la version qui suivra la 0.1.0, une moyenne dont les répétitions s'écartent de plus d'un quart est
-  signalée comme non fiable : refais la mesure.
+- Une moyenne dont les répétitions s'écartent de plus d'un quart est signalée comme non fiable : refais la mesure.
 - La mesure lance l'exécutable du dossier commun, que tout programme de ton compte peut modifier ; et un fichier de
   modèle piégé pourrait viser une faille de llama.cpp. N'ouvre que des modèles dont tu connais l'origine.
 - Format GGUF (versions 2 et 3) seulement ; les fichiers gros-boutistes (« big-endian ») ne sont pas lus.
 - Un type de quantification inconnu de l'appli s'affiche « inconnu(N) » ; sa taille est alors déduite, pas calculée.
-- En 0.1.0, un modèle découpé n'est compté que par le fichier ouvert, sans avertissement. À partir de la version qui
-  suivra la 0.1.0, un modèle découpé en plusieurs fichiers (`…-00001-of-00002.gguf`) n'est compté en entier que si tu
+- Un modèle découpé en plusieurs fichiers (`…-00001-of-00002.gguf`) n'est compté en entier que si tu
   désignes toutes ses parties ensemble : Etabli ne va pas chercher les autres de lui-même. Elles doivent
   être dans le même dossier et garder leur nom d'origine. Avec la première partie seule,
   « Inspecter » et les séries de mesures ne notent que sa taille et ses paramètres,

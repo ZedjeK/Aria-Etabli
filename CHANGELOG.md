@@ -5,6 +5,8 @@ sont dans `docs/releases/`.
 
 ## Non publié
 
+## 0.2.0
+
 ### Ajouté
 
 - Un modèle découpé s'ouvre avec toutes ses parties, choisies ou déposées ensemble : « Inspecter », « Mesurer »,
