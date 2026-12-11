@@ -2,6 +2,7 @@
 
 use std::fs;
 
+use aria_coeur::donnees::Dossier;
 use aria_coeur::fenetre::Etat;
 use etabli_metier::courbes::{self, Courbe};
 use tauri::State;
@@ -14,7 +15,12 @@ const TAILLE_MAX: u64 = 20 * 1024 * 1024;
 /// Les courbes que les séries gardées permettent de tracer, la plus récente d'abord.
 #[tauri::command(async)]
 pub fn lister_courbes(etat: State<'_, Etat>) -> Vec<Courbe> {
-    let dossier = etat.dossier.racine().join("mesures");
+    lire(&etat.dossier)
+}
+
+/// Les courbes des séries gardées dans le dossier de données.
+pub fn lire(donnees: &Dossier) -> Vec<Courbe> {
+    let dossier = donnees.racine().join("mesures");
     // Pas encore de dossier : pas encore de courbe.
     let Ok(entrees) = fs::read_dir(dossier) else {
         return Vec::new();

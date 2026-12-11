@@ -162,6 +162,7 @@ fn reunir(chemins: &[PathBuf], noms_max: usize) -> Result<Modele, Erreur> {
         // Seules les métadonnées de la première partie servent : les autres ne restent pas en mémoire.
         if place.no != 0 {
             fichier.metadonnees = Vec::new();
+            fichier.emplacements = Vec::new();
         }
         lues.push((place.no, chemin, fichier));
     }

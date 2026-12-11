@@ -53,6 +53,11 @@ justes s'affiche avec son intervalle à 95 %.
 La page « Courbe » met les deux en regard : elle mesure la vitesse puis la qualité sur les mêmes nombres d'experts,
 trace un point par nombre, et rejoue une courbe gardée avec exactement la même recette.
 
+À partir de la version qui suivra la 0.2.0, la page « Courbe » propose aussi de **ressortir le modèle** : d'après la
+courbe, elle retient le nombre d'experts actifs le plus rapide dont la justesse reste à moins de 5 points de celle du
+fichier (la marge se règle), puis écrit une copie du modèle avec ce réglage, dans le dossier que tu choisis. Seul le
+nombre d'experts actifs change dans l'en-tête ; les poids sont recopiés tels quels, et l'original n'est jamais modifié.
+
 ## Avant de commencer
 
 Windows 11, ou Windows 10 22H2, en 64 bits. L'appli ne demande rien d'autre à installer : WebView2, le moteur
@@ -136,6 +141,11 @@ Tout est dans `%USERPROFILE%\.Aria-Etabli` :
 - `cache\` : données de l'interface et fichiers de travail, recréés au besoin ;
 - `programme\` : l'appli installée.
 
+À partir de la version qui suivra la 0.2.0, quand tu ressors un modèle, Etabli écrit dans le dossier que tu choisis les
+fichiers GGUF de la copie et une fiche `.json` qui dit d'où elle vient (que des noms de fichiers). Pendant la copie, un
+dossier caché `.etabli-copie-…` y existe ; il disparaît à la fin, et tu peux le supprimer s'il reste après une
+fermeture brutale.
+
 Dans le dossier commun `%USERPROFILE%\.Aria`, Etabli note seulement quel moteur elle utilise (`usage.json`) et, le temps
 d'une mesure, la mémoire de la carte qu'elle occupe.
 
@@ -194,7 +204,14 @@ Pour signaler une faille : voir [SECURITY.md](SECURITY.md).
 - La façon de questionner change beaucoup le résultat : un modèle conçu pour la conversation réussit nettement moins
   bien en « complétion brute ». Compare des réglages entre eux avec la même façon, et garde « Conversation » pour savoir
   ce que le modèle vaut à l'usage.
-- Un réglage n'est pas enregistré dans le modèle : il ne vaut que le temps de la mesure.
+- Un réglage n'est pas enregistré dans le modèle : il ne vaut que le temps de la mesure. À partir de la version qui
+  suivra la 0.2.0, « Ressortir le modèle » en écrit une copie qui le porte ; l'original reste inchangé.
+- À partir de la version qui suivra la 0.2.0, une copie prend la taille du modèle entier : l'appli refuse si le disque
+  n'a pas la place, et ne remplace jamais un fichier qui existe déjà : elle n'efface que ce qu'elle vient d'écrire.
+  Elle ne copie qu'un modèle dont l'en-tête donne son nombre d'experts actifs comme un entier ; sinon elle refuse au
+  lieu de deviner. Le choix retenu vaut pour ta machine et ta mesure, pas pour un autre moteur.
+- À partir de la version qui suivra la 0.2.0, la copie est relue (en-tête, tenseurs, métadonnées) et comparée à
+  l'origine, mais pas octet par octet : un disque qui abîmerait les poids en silence ne serait pas vu.
 - Une courbe n'associe qu'une vitesse et une qualité du même modèle, mesurées avec le même moteur sur la même machine.
   Rejouée, elle reprend la même recette ; les vitesses varient un peu d'une fois sur l'autre.
 - Une vitesse dépend de ce qui occupe la carte à cet instant : compare des séries faites dans les mêmes conditions.
@@ -261,7 +278,7 @@ compilation suivante sera plus longue).
 ```text
 appli/        l'exe Tauri : identité de l'appli et ses commandes, posées sur le socle partagé
   capabilities/   ce que la fenêtre principale a le droit d'appeler, en plus de ce que le socle autorise
-metier/       le métier sans fenêtre : lecteur GGUF, inspecteur, vitesse et qualité, avec leurs tests
+metier/       le métier sans fenêtre : lecteur GGUF, inspecteur, vitesse et qualité, choix du réglage et copie du modèle, avec leurs tests
 interface/    l'interface en Svelte et TypeScript (pages, dialogues, composants)
 tools/        contrôles, version, zip de release
 docs/         logo, fiche du projet, contrat, notes de version

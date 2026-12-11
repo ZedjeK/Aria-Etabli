@@ -11,6 +11,7 @@ mod courbes;
 mod evaluer;
 mod mesurer;
 mod processus;
+mod ressortir;
 
 use aria_coeur::fenetre::icone::EntreeMenu;
 use aria_coeur::fenetre::{self, Appli};
@@ -40,6 +41,11 @@ const MENU_ICONE: &[EntreeMenu] = &[EntreeMenu::aller_a("accueil", "Accueil")];
 // s'arrête, demande attention), elle appelle `fenetre::icone::changer`. Sans cet appel, l'icône reste délavée sur
 // « Rien d'actif », même quand l'appli travaille.
 
+/// Pourquoi une mise à jour doit attendre, ou rien.
+fn occupee(app: &tauri::AppHandle) -> Option<String> {
+    mesurer::occupee(app).or_else(|| ressortir::occupee(app))
+}
+
 fn main() {
     fenetre::lancer(
         IDENTITE,
@@ -52,11 +58,14 @@ fn main() {
                 evaluer::etat_jeu,
                 evaluer::telecharger_jeu,
                 evaluer::mesurer_qualite,
-                courbes::lister_courbes
+                courbes::lister_courbes,
+                ressortir::proposer_reglage,
+                ressortir::apercu_copie,
+                ressortir::ressortir_modele
             ],
         )
         .menu_icone(MENU_ICONE)
-        // Pas de mise à jour au milieu d'une mesure.
-        .empecher_mise_a_jour(mesurer::occupee),
+        // Pas de mise à jour au milieu d'une mesure ni d'une copie de modèle.
+        .empecher_mise_a_jour(occupee),
     );
 }

@@ -101,7 +101,7 @@ pub fn moteurs_installes() -> Result<Vec<MoteurInstalle>, String> {
         .collect())
 }
 
-fn maintenant() -> String {
+pub fn maintenant() -> String {
     OffsetDateTime::now_local()
         .unwrap_or_else(|_| OffsetDateTime::now_utc())
         .format(&Rfc3339)
@@ -169,6 +169,10 @@ pub fn preparer(
         .into_iter()
         .find(|(m, _, _)| m.nom == moteur && m.version == version)
         .ok_or("Ce moteur n'est pas installé dans le dossier commun.")?;
+    // Une copie de modèle lit et écrit le disque pendant des minutes : elle fausserait la vitesse.
+    if crate::ressortir::occupee(app).is_some() {
+        return Err("Une copie de modèle est en cours : attends sa fin pour mesurer.".to_owned());
+    }
     let reservation = Reservation::prendre()?;
 
     let avertissements = carte_graphique::autres(&commun, APPLI)

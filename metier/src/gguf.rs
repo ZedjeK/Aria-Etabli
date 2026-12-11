@@ -252,6 +252,36 @@ impl Tenseur {
     }
 }
 
+/// Où une valeur de métadonnée commence dans le fichier, et de quel type elle est.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Emplacement {
+    /// Position du premier octet de la valeur.
+    pub decalage: u64,
+    /// Numéro du type de la valeur.
+    pub type_valeur: u32,
+}
+
+impl Emplacement {
+    /// Le nombre d'octets d'un entier de ce type, ou rien pour un autre type (texte, tableau, nombre à virgule,
+    /// booléen).
+    #[must_use]
+    pub const fn largeur_entiere(self) -> Option<u64> {
+        match self.type_valeur {
+            0 | 1 => Some(1),
+            2 | 3 => Some(2),
+            4 | 5 => Some(4),
+            10 | 11 => Some(8),
+            _ => None,
+        }
+    }
+
+    /// L'entier est-il signé ?
+    #[must_use]
+    pub const fn signe(self) -> bool {
+        matches!(self.type_valeur, 1 | 3 | 5 | 11)
+    }
+}
+
 /// Ce que dit l'en-tête d'un fichier GGUF.
 #[derive(Debug)]
 pub struct Fichier {
@@ -265,6 +295,8 @@ pub struct Fichier {
     pub debut_donnees: u64,
     /// Les clés et leurs valeurs, dans l'ordre du fichier.
     pub metadonnees: Vec<(String, Valeur)>,
+    /// Où chaque valeur commence dans le fichier, dans le même ordre que `metadonnees`.
+    pub emplacements: Vec<Emplacement>,
     /// Les tenseurs, dans l'ordre du fichier.
     pub tenseurs: Vec<Tenseur>,
     /// Nombre de fichiers réunis dans cette lecture : 1, sauf pour un modèle découpé réuni par [`crate::parties`].
@@ -279,6 +311,14 @@ impl Fichier {
             .iter()
             .find(|(nom, _)| nom == cle)
             .map(|(_, valeur)| valeur)
+    }
+
+    /// Où commence la valeur d'une clé de métadonnées dans le fichier. Rien pour un fichier réuni de plusieurs parties
+    /// dont la clé n'est pas dans la première.
+    #[must_use]
+    pub fn emplacement(&self, cle: &str) -> Option<Emplacement> {
+        let rang = self.metadonnees.iter().position(|(nom, _)| nom == cle)?;
+        self.emplacements.get(rang).copied()
     }
 }
 
@@ -581,6 +621,7 @@ fn analyser<R: Read + Seek>(source: R, taille: u64, limites: Limites) -> Result<
     c.verifier_compte(nombre_tenseurs, OCTETS_MIN_TENSEUR, "tenseurs", limites.entrees)?;
 
     let mut metadonnees = Vec::new();
+    let mut emplacements = Vec::new();
     let mut cles = HashSet::new();
     for _ in 0..nombre_cles {
         let cle = c.texte(LONGUEUR_MAX_NOM, "une clé")?;
@@ -589,6 +630,10 @@ fn analyser<R: Read + Seek>(source: R, taille: u64, limites: Limites) -> Result<
         }
         let quoi = format!("la clé {}", abrege(&cle));
         let type_valeur = c.u32(&quoi)?;
+        emplacements.push(Emplacement {
+            decalage: c.position,
+            type_valeur,
+        });
         let lue = valeur(&mut c, type_valeur, &quoi)?;
         metadonnees.push((cle, lue));
     }
@@ -632,6 +677,7 @@ fn analyser<R: Read + Seek>(source: R, taille: u64, limites: Limites) -> Result<
         alignement,
         debut_donnees,
         metadonnees,
+        emplacements,
         tenseurs,
         parties: 1,
     })
@@ -704,6 +750,39 @@ mod tests {
                 Valeur::Flottant(0.1),
             ]
         );
+    }
+
+    #[test]
+    fn l_emplacement_d_une_valeur_pointe_sur_ses_octets() {
+        let nombres: Vec<Vec<u8>> = (0..3u32).map(|n| n.to_le_bytes().to_vec()).collect();
+        let cles = [
+            cle_texte("general.architecture", "llama"),
+            ("t.nombres", TABLEAU, tableau_gguf(U32, &nombres)),
+            cle_u32("llama.expert_used_count", 0xAABB_CCDD),
+            ("a.i16", I16, (-300i16).to_le_bytes().to_vec()),
+            cle_u32("apres", 7),
+        ];
+        let contenu = gguf(&cles, &[]);
+        let fichier = lire_octets(&contenu).unwrap();
+
+        let place = fichier.emplacement("llama.expert_used_count").unwrap();
+        assert_eq!(place.type_valeur, U32);
+        assert_eq!(place.largeur_entiere(), Some(4));
+        assert!(!place.signe());
+        let debut = usize::try_from(place.decalage).unwrap();
+        assert_eq!(contenu[debut..debut + 4], 0xAABB_CCDDu32.to_le_bytes());
+
+        let signe = fichier.emplacement("a.i16").unwrap();
+        assert_eq!((signe.largeur_entiere(), signe.signe()), (Some(2), true));
+        assert_eq!(
+            fichier
+                .emplacement("general.architecture")
+                .unwrap()
+                .largeur_entiere(),
+            None
+        );
+        assert_eq!(fichier.emplacement("t.nombres").unwrap().largeur_entiere(), None);
+        assert!(fichier.emplacement("absente").is_none());
     }
 
     #[test]

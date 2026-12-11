@@ -248,3 +248,60 @@ export interface Compromis {
 
 /** Les courbes que les séries gardées permettent de tracer, la plus récente d'abord. */
 export const listerCourbes = (): Promise<Compromis[]> => invoke<Compromis[]>('lister_courbes');
+
+/** Le réglage qu'une courbe justifie, et ce qui le justifie (metier\src\choix.rs). */
+export interface Choix {
+  /** Le nombre d'experts actifs retenu. */
+  experts: number;
+  /** Le nombre d'experts du fichier d'origine. */
+  natif: number;
+  vitesse: number;
+  vitesse_natif: number;
+  justesse: number;
+  justesse_natif: number;
+  /** La baisse de justesse admise, en points. */
+  marge: number;
+  /** Les nombres d'experts écartés pour une vitesse instable. */
+  ecartes: number[];
+  /** Une phrase : ce qui est retenu, et pourquoi. */
+  raison: string;
+}
+
+/** Ce qu'une copie du modèle écrirait, avant de rien écrire (appli\src\ressortir.rs). */
+export interface ApercuCopie {
+  cle: string;
+  natif: number;
+  experts: number;
+  /** Les noms des fichiers qui seraient créés, la fiche comprise. */
+  fichiers: string[];
+  octets: number;
+  /** La place libre qu'il faut, marge comprise. */
+  besoin: number;
+  /** La place libre du disque, si Windows la dit. */
+  place_libre: number | null;
+}
+
+/** Ce qu'une copie réussie a écrit. */
+export interface CopieEcrite {
+  fichiers: string[];
+  fiche: string;
+  octets: number;
+}
+
+/** Le plus rapide dont la justesse reste à moins de `marge` points de celle du nombre d'experts du fichier. */
+export const proposerReglage = (date: string, natif: number, marge: number): Promise<Choix> =>
+  invoke<Choix>('proposer_reglage', { date, natif, marge });
+
+/** Ce que la copie écrirait dans ce dossier, sans rien écrire. */
+export const apercuCopie = (chemins: readonly string[], dossier: string, experts: number): Promise<ApercuCopie> =>
+  invoke<ApercuCopie>('apercu_copie', { chemins, dossier, experts });
+
+/** Écrit la copie du modèle avec ce nombre d'experts actifs ; null si l'utilisateur annule (rien ne reste écrit). */
+export const ressortirModele = (
+  chemins: readonly string[],
+  dossier: string,
+  experts: number,
+  courbe: string | null,
+  marge: number,
+): Promise<CopieEcrite | null> =>
+  invoke<CopieEcrite | null>('ressortir_modele', { chemins, dossier, experts, courbe, marge });
