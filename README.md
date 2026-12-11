@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ZedjeK/Aria-Etabli/releases">
+  <a href="https://github.com/ZedjeK/Aria-Etabli/releases/latest">
     <img src="https://img.shields.io/github/v/release/ZedjeK/Aria-Etabli?include_prereleases&label=version&color=f28c28"
       alt="Dernière version">
   </a>
@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ZedjeK/Aria-Etabli/releases"><strong>Télécharger</strong></a>
+  <a href="https://github.com/ZedjeK/Aria-Etabli/releases/latest"><strong>Télécharger</strong></a>
   · <a href="#installation">Installation</a>
   · <a href="#limites-à-connaître">Limites à connaître</a>
 </p>
