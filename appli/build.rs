@@ -13,6 +13,9 @@ const COMMANDES_APPLI: &[&str] = &[
     "telecharger_jeu",
     "mesurer_qualite",
     "lister_courbes",
+    "proposer_reglage",
+    "apercu_copie",
+    "ressortir_modele",
 ];
 
 fn main() {

@@ -9,6 +9,9 @@
     "allow-etat-jeu",
     "allow-telecharger-jeu",
     "allow-mesurer-qualite",
-    "allow-lister-courbes"
+    "allow-lister-courbes",
+    "allow-proposer-reglage",
+    "allow-apercu-copie",
+    "allow-ressortir-modele"
   ]
 }

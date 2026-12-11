@@ -12,6 +12,7 @@
   import { modele } from '../modele.svelte';
   import MoteurEtExperts from '../MoteurEtExperts.svelte';
   import Nuage from '../Nuage.svelte';
+  import Copie from '../Copie.svelte';
   import { vitesses } from '../vitesse.svelte';
 
   interface Props {
@@ -22,6 +23,8 @@
 
   const resume = $derived(modele.resume);
   const experts = $derived(resume?.experts ?? null);
+  /** Le nombre d'experts actifs que le fichier annonce : le réglage d'origine d'une copie. */
+  const natif = $derived(experts?.actifs.valeur ?? null);
   const essais = $derived(
     Object.values(taches).filter((t) => t.libelle === 'Mesure de vitesse' || t.libelle === 'Évaluation de la qualité'),
   );
@@ -205,6 +208,23 @@
       <Bouton desactive={occupe || empechement !== null} onclick={() => void rejouer()}>Rejouer à l'identique</Bouton>
     </div>
   </Panneau>
+  <div class="suite">
+    {#if resume && natif !== null && memeModele(resume.fichier.chemin, resume.fichier.taille_octets, courbe)}
+      <!-- Une autre courbe ou un autre modèle repart d'un panneau neuf : ni dossier ni réglage ne se mélangent. -->
+      {#key `${courbe.date}|${courbe.date_vitesse}|${resume.fichier.chemin}`}
+        <Copie {courbe} chemins={resume.fichier.parties} {natif} {signaler} />
+      {/key}
+    {:else}
+      <Panneau titre="Ressortir le modèle">
+        <p class="discret">
+          Pour en ressortir une copie avec le réglage retenu, ouvre {courbe.modele.fichier} dans « Inspecter »{resume &&
+          natif === null
+            ? ' : ce fichier ne dit pas son nombre d’experts actifs'
+            : ''}.
+        </p>
+      </Panneau>
+    {/if}
+  </div>
 {/if}
 
 <style>
