@@ -5,6 +5,12 @@ sont dans `docs/releases/`.
 
 ## Non publié
 
+### Modifié
+
+- Socle 2.9.0 : une page s'ouvre toujours en haut, les chemins longs passent à la ligne, la barre du haut, les
+  dialogues et le Journal tiennent dans la fenêtre jusqu'à 900 × 600, et « Vérifier maintenant » apparaît dans les
+  Paramètres. Une recherche de mise à jour qui échoue hors ligne se note au Journal sans rien montrer.
+
 ## 0.2.0
 
 ### Ajouté
