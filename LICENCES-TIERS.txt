@@ -50,7 +50,7 @@ Crates Rust compilées dans l'exe (dont Tauri : tauri, wry, tao…)
                  origine contrôlées par cargo deny (deny.toml) à chaque passage des tests
 
 [généré par tools\licences-rust.ps1 : ne pas modifier à la main]
-Cargo.lock (SHA-256, fins de ligne LF) : c7f21d18af68ed57be6cb71f3515739f67a2018880e23d7e4729a8bc04924394
+Cargo.lock (SHA-256, fins de ligne LF) : 6347775941ac95a51af420c0c5751274f3564a4bb4dfda4c236d1263c3433e0b
 
 adler2 2.0.1
   Source  : https://github.com/oyvindln/adler2
@@ -67,7 +67,7 @@ alloc-stdlib 0.3.0
 anyhow 1.0.104
   Source  : https://github.com/dtolnay/anyhow
   Licence : MIT OR Apache-2.0
-aria-appli 0.2.0
+aria-appli 0.3.0
   Source  : https://crates.io/crates/aria-appli
   Licence : MIT
 aria-coeur 2.10.0
@@ -208,7 +208,7 @@ equivalent 1.0.3
 erased-serde 0.4.11
   Source  : https://github.com/dtolnay/erased-serde
   Licence : MIT OR Apache-2.0
-etabli-metier 0.2.0
+etabli-metier 0.3.0
   Source  : https://crates.io/crates/etabli-metier
   Licence : MIT
 fastrand 2.5.0
@@ -3268,7 +3268,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 
-MIT License, pour : aria-coeur 2.10.0, aria-appli 0.2.0, etabli-metier 0.2.0, brotli-decompressor 6.3.2, dpi 0.1.2, tauri-plugin-single-instance 2.5.5, webview2-com-macros 0.8.1, webview2-com-sys 0.39.1, webview2-com 0.39.1, windows-collections 0.3.2, windows-core 0.62.2, windows-future 0.3.2, windows-implement 0.60.2, windows-interface 0.59.3, windows-link 0.2.1, windows-numerics 0.3.1, windows-result 0.4.1, windows-strings 0.5.1, windows-sys 0.61.2, windows-threading 0.2.1, windows-version 0.1.7, windows 0.62.2
+MIT License, pour : aria-coeur 2.10.0, aria-appli 0.3.0, etabli-metier 0.3.0, brotli-decompressor 6.3.2, dpi 0.1.2, tauri-plugin-single-instance 2.5.5, webview2-com-macros 0.8.1, webview2-com-sys 0.39.1, webview2-com 0.39.1, windows-collections 0.3.2, windows-core 0.62.2, windows-future 0.3.2, windows-implement 0.60.2, windows-interface 0.59.3, windows-link 0.2.1, windows-numerics 0.3.1, windows-result 0.4.1, windows-strings 0.5.1, windows-sys 0.61.2, windows-threading 0.2.1, windows-version 0.1.7, windows 0.62.2
 
 MIT License
 

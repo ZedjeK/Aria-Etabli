@@ -5,13 +5,15 @@ sont dans `docs/releases/`.
 
 ## Non publié
 
+## 0.3.0
+
 ### Ajouté
 
 - Page « Courbe » : « Ressortir le modèle ». D'après la courbe gardée, l'appli propose le nombre d'experts actifs le
   plus rapide dont la justesse reste à moins de N points (5 par défaut, réglable) de celle du fichier, puis écrit une
   copie du GGUF avec ce réglage dans le dossier que tu choisis. Seul l'en-tête change : la copie est relue et comparée
   à l'origine, ne remplace aucun fichier et ne laisse rien si elle est annulée. Un modèle découpé est copié en entier
-  (#42).
+  (#42). Pendant une copie, les mesures et la mise à jour attendent.
 
 ### Modifié
 
