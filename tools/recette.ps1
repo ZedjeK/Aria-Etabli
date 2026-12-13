@@ -122,6 +122,7 @@ public static class Recette {
 $auto = [Windows.Automation.AutomationElement]
 $resultats = New-Object Collections.Generic.List[object]
 $script:appli = $null
+$script:arret = $false
 $plantages = New-Object Collections.Generic.HashSet[string]
 
 # --- Piloter l'appli -------------------------------------------------------------------------------------------------
@@ -213,7 +214,21 @@ function Attendre-Fenetre {
         -not $script:appli.HasExited -and $script:appli.MainWindowHandle -ne [IntPtr]::Zero -and
         @(Lister-Element 'Button').Count -ge 2  # la fenêtre d'installation n'en a que deux
     } 30
-    if (-not $pret) { throw 'la fenêtre de l''appli n''est pas apparue' }
+    if (-not $pret) {
+        $etat = if ($script:appli.HasExited) { 'l''appli s''est fermée' }
+        elseif ($script:appli.MainWindowHandle -eq [IntPtr]::Zero) { 'aucune fenêtre' }
+        else { "boutons vus : $(Lire-Bouton)" }
+        $autres = @(Lister-Appli | Where-Object Id -NE $script:appli.Id).Count
+        if ($autres) { $etat += ", $autres autre(s) copie(s) d'essai ouverte(s)" }
+        throw "la fenêtre de l'appli n'est pas apparue ($etat)"
+    }
+}
+
+# Une copie d'essai restée ouverte ferait quitter aussitôt la suivante : une seule instance à la fois.
+function Arreter-Appli {
+    Lister-Appli | Stop-Process -Force -ErrorAction SilentlyContinue
+    $null = Attendre { @(Lister-Appli).Count -eq 0 } 10
+    $script:appli = $null
 }
 
 function Ouvrir-Appli([string]$exe = $installe) {
@@ -255,10 +270,13 @@ function Finir-Assistant {
     return $ecrans
 }
 
+# Sans taille, la fenêtre est prise telle qu'elle est.
 function Capturer([string]$nom, [int]$largeur, [int]$hauteur) {
-    $echelle = [Recette]::GetDpiForWindow($script:appli.MainWindowHandle) / 96
-    [Recette]::SetWindowPos($script:appli.MainWindowHandle, [IntPtr]::Zero, 40, 0, [int]($largeur * $echelle), [int]($hauteur * $echelle), 0x0004) | Out-Null
-    Start-Sleep -Seconds 1
+    if ($largeur) {
+        $echelle = [Recette]::GetDpiForWindow($script:appli.MainWindowHandle) / 96
+        [Recette]::SetWindowPos($script:appli.MainWindowHandle, [IntPtr]::Zero, 40, 0, [int]($largeur * $echelle), [int]($hauteur * $echelle), 0x0004) | Out-Null
+        Start-Sleep -Seconds 1
+    }
     $r = New-Object Recette+Cadre
     [Recette]::GetWindowRect($script:appli.MainWindowHandle, [ref]$r) | Out-Null
     $image = New-Object Drawing.Bitmap(($r.Droite - $r.Gauche), ($r.Bas - $r.Haut))
@@ -269,6 +287,19 @@ function Capturer([string]$nom, [int]$largeur, [int]$hauteur) {
     $dessin.Dispose()
     $image.Save((Join-Path $travail "$nom.png"))
     $image.Dispose()
+}
+
+# La fenêtre au moment d'un raté, s'il en reste une : sans elle, la cause se devine. Rend la mention à joindre à la preuve.
+function Capturer-Rate([string]$quoi) {
+    $nom = "rate-$($quoi -replace '\W+', '-')"
+    try {
+        if (-not $script:appli) { return '' }
+        $script:appli.Refresh()
+        if ($script:appli.HasExited -or $script:appli.MainWindowHandle -eq [IntPtr]::Zero) { return '' }
+        Capturer $nom
+        return " ; capture : $nom.png"
+    }
+    catch { return '' }  # la capture ne doit pas cacher le raté
 }
 
 function Lire-Journal {
@@ -305,12 +336,15 @@ function Relever-Plantage {
 
 # Un parcours qui casse est noté, l'appli d'essai fermée, et la recette continue.
 function Jouer([string]$quoi, [scriptblock]$essai) {
+    if ($script:arret) { return }
     if ($Seulement -and $quoi -ne 'Installation' -and $quoi -notlike "$Seulement*") { return }
     try { & $essai }
-    catch { Noter $quoi $false $_.Exception.Message }
+    catch {
+        $message = $_.Exception.Message
+        Noter $quoi $false "$message$(Capturer-Rate $quoi)"
+    }
     finally {
-        Lister-Appli | Stop-Process -Force -ErrorAction SilentlyContinue
-        $script:appli = $null
+        Arreter-Appli
         Start-Sleep -Seconds 1
         Relever-Plantage
     }
@@ -379,14 +413,27 @@ try {
 
     Jouer 'Installation' {
         Ouvrir-Appli $source
-        $null = Cliquer 'Annuler'
-        $refus = $script:appli.WaitForExit(15000) -and -not (Test-Path -LiteralPath $installe)
-        Noter 'Installation refusée : rien n''est installé' $refus 'l''appli se ferme, programme\ absent'
+        $clique = Cliquer 'Annuler'
+        $ferme = $script:appli.WaitForExit(15000)
+        $absent = -not (Test-Path -LiteralPath $installe)
+        $preuve = 'l''appli se ferme, programme\ absent'
+        if (-not ($ferme -and $absent)) {
+            $preuve = "« Annuler » $(if ($clique) { 'cliqué' } else { 'introuvable' }), " +
+                "appli $(if ($ferme) { 'fermée' } else { 'encore ouverte après 15 s' }), " +
+                "programme\ $(if ($absent) { 'absent' } else { 'présent' })$(Capturer-Rate 'Refus')"
+        }
+        Noter 'Installation refusée : rien n''est installé' ($ferme -and $absent) $preuve
+        Arreter-Appli
         Installer-Zip $source
         Noter 'Installation acceptée : relance depuis programme\' ($script:appli.Path -eq $installe) $script:appli.Path
         $ecrans = Finir-Assistant
         Noter 'Assistant au premier lancement' ($ecrans -ge 1 -and (Lire-Bouton) -notmatch '(?i)(Suivant|Terminer|Passer)') "$ecrans écran(s)"
         Fermer-Appli
+    }
+    # Sans appli installée, chaque parcours échouerait sur « fichier introuvable » : un seul raté dit mieux la cause.
+    if (-not (Test-Path -LiteralPath $installe)) {
+        Noter 'Parcours suivants' $false 'non joués : l''appli ne s''est pas installée'
+        $script:arret = $true
     }
 
     Jouer 'Réglages et mise à jour' {
