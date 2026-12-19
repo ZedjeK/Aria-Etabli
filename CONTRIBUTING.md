@@ -27,6 +27,10 @@ rustup toolchain install
 
 ## Dépanner l'exe
 
+**Lancer l'exe sans toucher à ton profil.** `.\tools\essai-profil.ps1 -Exe <exe> -Secrets <noms>` le lance dans un
+profil jetable, avec de fausses clés à la place de celles du coffre de Windows. Une appli sans secret passe
+`-Secrets @()`.
+
 **L'appli se ferme sans rien dire.** L'exe est compilé avec `panic = "abort"`. Depuis le socle v2.5.0, une panique
 laisse une ligne « plantage » au journal (message et endroit du code) et une boîte de Windows. Pour une version plus
 ancienne, ou pour la trace complète, lance l'exe en gardant sa sortie d'erreur :
@@ -88,6 +92,9 @@ sans les tests ; en cas de doute, `.\build.ps1` tranche.
 
 La version vit à un seul endroit, lu par `.\tools\version.ps1`, et le tag `vX.Y.Z` lui est égal.
 
+`.\tools\preparer-version.ps1 -Version X.Y.Z` prépare les fichiers de l'étape 1 (`-Montrer` les liste sans rien
+écrire) ; il reste à relire les notes et à supprimer le commentaire du modèle.
+
 1. Une pull request monte la version et ajoute les notes `docs/releases/vX.Y.Z.md` (à partir de
    `.github/release-notes.md`), complètes, avec « décompresse d'abord le zip » ; s'il y a un `Cargo.lock`,
    `.\tools\licences-rust.ps1` régénère la liste des crates de `LICENCES-TIERS.txt`.
@@ -97,6 +104,11 @@ La version vit à un seul endroit, lu par `.\tools\version.ps1`, et le tag `vX.Y
 4. Publication d'abord en prerelease, pour essayer la version sans l'annoncer : l'appli ne lit que la dernière
    version publiée hors prerelease.
 5. Puis passage en version courante.
+
+`.\tools\publier.ps1 -Version X.Y.Z -Publier` contrôle le brouillon avant de publier : empreintes, attestation, contenu
+du zip et manifeste de l'exe ; avec `-Secrets`, il lance aussi l'exe dans un profil jetable. Ajoute `-WhatIf` pour les
+contrôles seuls. Une appli qui livre exprès un fichier hors de `fichiers.txt` (ou dans un sous-dossier) le déclare dans
+`tools\zip-en-plus.txt`, un chemin par ligne depuis le dossier du zip : le contrôle l'accepte, sans l'extraire.
 
 Essai à blanc, sans tag : `gh workflow run Release --ref main` construit le zip et liste ce qui manque encore.
 
