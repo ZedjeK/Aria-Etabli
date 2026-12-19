@@ -5,6 +5,15 @@ sont dans `docs/releases/`.
 
 ## Non publié
 
+### Modifié
+
+- Socle 2.16.4 : « Annuler » à la proposition d'installation ne laisse plus rien dans tes données, et un exe renommé par
+  le navigateur (avec « (1) ») propose l'installation. Un téléchargement qui ne reçoit plus rien pendant 20 secondes
+  est coupé et peut être annulé. Deux réglages changés en même temps ne s'effacent plus. La saisie d'un raccourci suit
+  la disposition du clavier. L'export du diagnostic masque aussi le nom de ton compte Windows quand il est écrit dans
+  un chemin des réglages. Un nom de périphérique de Windows (`CON`, `NUL`…) n'est jamais accepté comme fichier.
+  WebView2 ne consulte plus SmartScreen ni le correcteur orthographique.
+
 ## 0.3.0
 
 ### Ajouté
