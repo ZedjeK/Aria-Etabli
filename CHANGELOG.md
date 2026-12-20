@@ -7,7 +7,7 @@ sont dans `docs/releases/`.
 
 ### Modifié
 
-- Socle 2.16.4 : « Annuler » à la proposition d'installation ne laisse plus rien dans tes données, et un exe renommé par
+- Socle 2.17.0 : « Annuler » à la proposition d'installation ne laisse plus rien dans tes données, et un exe renommé par
   le navigateur (avec « (1) ») propose l'installation. Un téléchargement qui ne reçoit plus rien pendant 20 secondes
   est coupé et peut être annulé. Deux réglages changés en même temps ne s'effacent plus. La saisie d'un raccourci suit
   la disposition du clavier. L'export du diagnostic masque aussi le nom de ton compte Windows quand il est écrit dans
